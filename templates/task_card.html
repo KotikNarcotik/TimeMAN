@@ -1,4 +1,7 @@
-<div class="kanban-card" data-id="{{ task['id'] }}">
+<div class="kanban-card glass-panel" data-id="{{ task['id'] }}">
+    <!-- Цветная полоска слева -->
+    <div class="priority-strip priority-strip-{{ task['priority'] }}"></div>
+    
     <div style="display: flex; justify-content: space-between; align-items: flex-start;">
         <a href="/task/{{ task['id'] }}" class="card-title">{{ task['title'] }}</a>
         <a href="/delete/{{ task['id'] }}" class="btn-icon text-muted" onclick="return confirm('В корзину?');" style="font-size: 14px;"><i class="ph ph-trash"></i></a>

@@ -5,9 +5,11 @@
     <title>TimeMAN - Workspace</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     
+    <!-- Шрифт Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Иконки -->
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
 
     <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
@@ -22,7 +24,14 @@
     {% endif %}
 </head>
 <body class="app-body">
-    <aside class="sidebar" id="sidebar">
+    <!-- Фоновые пятна для эффекта стекла -->
+    <div class="bg-blobs">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+    </div>
+
+    <aside class="sidebar glass-panel" id="sidebar">
         <div class="sidebar-header">
             <h2>TimeMAN</h2>
             <button id="sidebar-toggle" class="btn-icon"><i class="ph ph-list"></i></button>
@@ -58,14 +67,14 @@
             <form action="/add_project" method="POST" class="sidebar-form">
                 <input type="text" name="project_name" placeholder="+ Новый проект" required>
                 <div class="sidebar-form-row">
-                    <input type="color" name="project_color" value="#4f46e5">
+                    <input type="color" name="project_color" value="#6366f1">
                     <button type="submit" class="btn-primary btn-small">Создать</button>
                 </div>
             </form>
         </div>
 
         <div class="sidebar-projects" style="border-top: 1px solid var(--border-color); margin-top: 10px; padding-top: 10px;">
-            <div class="projects-title">Теги (Кликни для фильтра)</div>
+            <div class="projects-title">Теги</div>
             <form action="/add_label" method="POST" class="sidebar-form">
                 <input type="text" name="label_name" placeholder="+ Новый тег" required>
                 <div class="sidebar-form-row">
@@ -84,12 +93,12 @@
 
         <div class="sidebar-footer">
             <div class="nav-text">Привет, <b>{{ session['username'] }}</b></div>
-            <a href="/logout"><i class="ph ph-sign-out"></i></a>
+            <a href="/logout" title="Выйти"><i class="ph ph-sign-out"></i></a>
         </div>
     </aside>
 
     <main class="main-content">
-        <header class="top-bar">
+        <header class="top-bar glass-panel">
             <h1 class="page-title">
                 {% if current_project %}{{ current_project['name'] }}
                 {% elif current_label %}Тег: {{ current_label['name'] }}
@@ -115,28 +124,28 @@
             </div>
         </header>
 
-        <!-- Компактный дашборд -->
+        <!-- Дашборд -->
         <div class="dashboard-row">
-            <div class="dash-item">
-                <span class="dash-label">Всего</span>
-                <span class="dash-val">{{ stats.total }}</span>
+            <div class="dash-card glass-panel">
+                <div class="dash-icon" style="color: #818cf8;"><i class="ph ph-list-dashes"></i></div>
+                <div><div class="dash-val">{{ stats.total }}</div><div class="dash-label">Всего</div></div>
             </div>
-            <div class="dash-item">
-                <span class="dash-label">В работе</span>
-                <span class="dash-val text-yellow">{{ stats.in_progress }}</span>
+            <div class="dash-card glass-panel">
+                <div class="dash-icon" style="color: #fbbf24;"><i class="ph ph-lightning"></i></div>
+                <div><div class="dash-val">{{ stats.in_progress }}</div><div class="dash-label">В работе</div></div>
             </div>
-            <div class="dash-item">
-                <span class="dash-label">Готово</span>
-                <span class="dash-val text-green">{{ stats.done }}</span>
+            <div class="dash-card glass-panel">
+                <div class="dash-icon" style="color: #34d399;"><i class="ph ph-check-circle"></i></div>
+                <div><div class="dash-val">{{ stats.done }}</div><div class="dash-label">Готово</div></div>
             </div>
-            <div class="dash-item">
-                <span class="dash-label">Просрочено</span>
-                <span class="dash-val text-red">{{ stats.overdue }}</span>
+            <div class="dash-card glass-panel">
+                <div class="dash-icon" style="color: #f87171;"><i class="ph ph-warning-circle"></i></div>
+                <div><div class="dash-val">{{ stats.overdue }}</div><div class="dash-label">Просрочено</div></div>
             </div>
         </div>
 
         <div class="add-task-container">
-            <form action="/add_task" method="POST" class="inline-form">
+            <form action="/add_task" method="POST" class="inline-form glass-panel">
                 <input type="hidden" name="project_id" value="{{ current_project['id'] if current_project else '' }}">
                 <input type="text" name="title" placeholder="Что нужно сделать?" required class="main-input">
                 <input type="date" name="due_date">
@@ -158,7 +167,7 @@
         </div>
         
         {% elif current_view == 'list' %}
-        <div class="list-view">
+        <div class="list-view glass-panel" style="margin: 20px 30px; padding: 0;">
             <div id="bulk-actions" class="bulk-panel">
                 <span>Выбрано: <b id="selected-count">0</b></span>
                 <button onclick="bulkDelete()" class="btn-danger"><i class="ph ph-trash"></i> Удалить</button>
@@ -186,7 +195,7 @@
                         </td>
                         <td><span class="status-badge status-{{ task['status'] }}">{% if task['status'] == 'todo' %}В планах{% elif task['status'] == 'in_progress' %}В работе{% elif task['status'] == 'review' %}На проверке{% elif task['status'] == 'done' %}Готово{% endif %}</span></td>
                         <td class="{% if task['is_overdue'] %}text-red{% endif %}"><i class="ph ph-calendar"></i> {{ task['due_date'] or '—' }}</td>
-                        <td><span class="badge priority-{{ task['priority'] }}">{{ task['priority'] }}</span></td>
+                        <td><span class="priority-indicator priority-{{ task['priority'] }}"><span class="priority-dot"></span> {{ task['priority'] }}</span></td>
                         <td><b class="timer-display" data-seconds="{{ task['total_seconds'] }}" data-active="{{ 1 if task['is_active'] else 0 }}"><i class="ph ph-timer"></i> 0м 0с</b></td>
                         <td style="text-align: right;"><a href="/delete/{{ task['id'] }}" class="btn-icon text-muted" title="В корзину"><i class="ph ph-trash"></i></a></td>
                     </tr>
@@ -195,9 +204,9 @@
             </table>
         </div>
         {% elif current_view == 'calendar' %}
-        <div class="calendar-view" style="padding: 20px 30px;"><div id='calendar'></div></div>
+        <div class="calendar-view" style="padding: 20px 30px;"><div id='calendar' class="glass-panel" style="padding: 20px;"></div></div>
         {% elif current_view == 'gantt' %}
-        <div class="gantt-view" style="padding: 20px 30px; background: var(--container-bg); border-radius: 12px; margin: 20px 30px; border: 1px solid var(--border-color);"><svg id="gantt"></svg></div>
+        <div class="gantt-view glass-panel" style="padding: 20px; margin: 20px 30px;"><svg id="gantt"></svg></div>
         {% endif %}
     </main>
 
