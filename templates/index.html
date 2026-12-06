@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>TimeMAN - Workspace</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
+    <script>if (localStorage.getItem('sidebar') === 'collapsed') document.documentElement.classList.add('sidebar-collapsed');</script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    {% if current_view == 'calendar' %}
+        <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
+    {% elif current_view == 'gantt' %}
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/frappe-gantt@0.6.1/dist/frappe-gantt.css">
+        <script src="https://cdn.jsdelivr.net/npm/frappe-gantt@0.6.1/dist/frappe-gantt.min.js"></script>
+    {% endif %}
+</head>
+<body class="app-body">
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h2>TimeMAN</h2>
+            <button id="sidebar-toggle" class="btn-icon"><i class="ph ph-list"></i></button>
+        </div>
+        <nav class="sidebar-nav">
+            <a href="/?view={{ current_view }}" class="nav-item {% if not current_project and not current_label %}active{% endif %}">
+                <i class="ph ph-squares-four"></i> <span class="nav-text">Все задачи</span>
+            </a>
+            <a href="/report" class="nav-item">
+                <i class="ph ph-chart-pie-slice"></i> <span class="nav-text">Отчеты</span>
+            </a>
+            <a href="/trash" class="nav-item">
+                <i class="ph ph-trash"></i> <span class="nav-text">Корзина</span>
+            </a>
+            {% if session.get('is_admin') %}
+            <a href="/admin" class="nav-item">
+                <i class="ph ph-crown"></i> <span class="nav-text">Админ</span>
+            </a>
+            {% endif %}
+        </nav>
+        
+        <div class="sidebar-projects">
+            <div class="projects-header"><div class="projects-title">Проекты</div></div>
+            {% for p in projects %}
+                <div style="display: flex; justify-content: space-between; align-items: center; padding-right: 5px;">
+                    <a href="/?project_id={{ p['id'] }}&view={{ current_view }}" class="project-item {% if current_project and current_project['id'] == p['id'] %}active{% endif %}" style="flex: 1;">
+                        <span class="dot" style="background: {{ p['color'] }}; box-shadow: 0 0 8px {{ p['color'] }};"></span> <span class="nav-text">{{ p['name'] }}</span>
+                    </a>
+                    <a href="/delete_project/{{ p['id'] }}" class="btn-icon" onclick="return confirm('Удалить проект?');" style="font-size: 14px; opacity: 0.5;"><i class="ph ph-x"></i></a>
+                </div>
+            {% endfor %}
+            
+            <form action="/add_project" method="POST" class="sidebar-form">
+                <input type="text" name="project_name" placeholder="+ Новый проект" required>
+                <div class="sidebar-form-row">
+                    <input type="color" name="project_color" value="#4f46e5">
+                    <button type="submit" class="btn-primary btn-small">Создать</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="sidebar-projects" style="border-top: 1px solid var(--border-color); margin-top: 10px; padding-top: 10px;">
+            <div class="projects-title">Теги (Кликни для фильтра)</div>
+            <form action="/add_label" method="POST" class="sidebar-form">
+                <input type="text" name="label_name" placeholder="+ Новый тег" required>
+                <div class="sidebar-form-row">
+                    <input type="color" name="label_color" value="#ef4444">
+                    <button type="submit" class="btn-primary btn-small">Добавить</button>
+                </div>
+            </form>
+            <div class="labels-list">
+                {% for lbl in all_labels %}
+                    <a href="/?label_id={{ lbl['id'] }}&view={{ current_view }}" class="label-tag {% if current_label and current_label['id'] == lbl['id'] %}active{% endif %}" style="background: {{ lbl['color'] }}15; color: {{ lbl['color'] }}; border: 1px solid {{ lbl['color'] }}40;">
+                        {{ lbl['name'] }}
+                    </a>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="sidebar-footer">
+            <div class="nav-text">Привет, <b>{{ session['username'] }}</b></div>
+            <a href="/logout"><i class="ph ph-sign-out"></i></a>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="top-bar">
+            <h1 class="page-title">
+                {% if current_project %}{{ current_project['name'] }}
+                {% elif current_label %}Тег: {{ current_label['name'] }}
+                {% else %}Все задачи{% endif %}
+            </h1>
+            
+            <div class="top-actions">
+                <form action="/" method="GET" class="search-form">
+                    {% if current_project %}<input type="hidden" name="project_id" value="{{ current_project['id'] }}">{% endif %}
+                    {% if current_label %}<input type="hidden" name="label_id" value="{{ current_label['id'] }}">{% endif %}
+                    <input type="hidden" name="view" value="{{ current_view }}">
+                    <input type="text" name="q" value="{{ search_query }}" placeholder="Поиск..." class="search-input">
+                    <button type="submit" class="search-btn"><i class="ph ph-magnifying-glass"></i></button>
+                </form>
+
+                <div class="view-toggle">
+                    <a href="/?project_id={{ current_project['id'] if current_project else '' }}&label_id={{ current_label['id'] if current_label else '' }}&view=board&q={{ search_query }}" class="view-btn {% if current_view == 'board' %}active{% endif %}" title="Доска"><i class="ph ph-kanban"></i></a>
+                    <a href="/?project_id={{ current_project['id'] if current_project else '' }}&label_id={{ current_label['id'] if current_label else '' }}&view=list&q={{ search_query }}" class="view-btn {% if current_view == 'list' %}active{% endif %}" title="Список"><i class="ph ph-list-bullets"></i></a>
+                    <a href="/?project_id={{ current_project['id'] if current_project else '' }}&label_id={{ current_label['id'] if current_label else '' }}&view=calendar&q={{ search_query }}" class="view-btn {% if current_view == 'calendar' %}active{% endif %}" title="Календарь"><i class="ph ph-calendar-blank"></i></a>
+                    <a href="/?project_id={{ current_project['id'] if current_project else '' }}&label_id={{ current_label['id'] if current_label else '' }}&view=gantt&q={{ search_query }}" class="view-btn {% if current_view == 'gantt' %}active{% endif %}" title="Гант"><i class="ph ph-chart-bar"></i></a>
+                </div>
+                <button id="theme-toggle" class="theme-btn"><i class="ph ph-sun"></i></button>
+            </div>
+        </header>
+
+        <!-- Компактный дашборд -->
+        <div class="dashboard-row">
+            <div class="dash-item">
+                <span class="dash-label">Всего</span>
+                <span class="dash-val">{{ stats.total }}</span>
+            </div>
+            <div class="dash-item">
+                <span class="dash-label">В работе</span>
+                <span class="dash-val text-yellow">{{ stats.in_progress }}</span>
+            </div>
+            <div class="dash-item">
+                <span class="dash-label">Готово</span>
+                <span class="dash-val text-green">{{ stats.done }}</span>
+            </div>
+            <div class="dash-item">
+                <span class="dash-label">Просрочено</span>
+                <span class="dash-val text-red">{{ stats.overdue }}</span>
+            </div>
+        </div>
+
+        <div class="add-task-container">
+            <form action="/add_task" method="POST" class="inline-form">
+                <input type="hidden" name="project_id" value="{{ current_project['id'] if current_project else '' }}">
+                <input type="text" name="title" placeholder="Что нужно сделать?" required class="main-input">
+                <input type="date" name="due_date">
+                <select name="priority">
+                    <option value="Высокий">🔴 Высокий</option>
+                    <option value="Обычный" selected>🟡 Обычный</option>
+                    <option value="Низкий">🟢 Низкий</option>
+                </select>
+                <button type="submit" class="btn-primary"><i class="ph ph-plus"></i> Создать</button>
+            </form>
+        </div>
+
+        {% if current_view == 'board' %}
+        <div class="kanban-board">
+            <div class="kanban-column"><h3 class="column-title"><i class="ph ph-push-pin"></i> В планах</h3><div class="kanban-list" id="col-todo" data-status="todo">{% for task in board['todo'] %}{% include 'task_card.html' %}{% endfor %}</div></div>
+            <div class="kanban-column"><h3 class="column-title"><i class="ph ph-lightning"></i> В работе</h3><div class="kanban-list" id="col-in_progress" data-status="in_progress">{% for task in board['in_progress'] %}{% include 'task_card.html' %}{% endfor %}</div></div>
+            <div class="kanban-column"><h3 class="column-title"><i class="ph ph-eyeglasses"></i> На проверке</h3><div class="kanban-list" id="col-review" data-status="review">{% for task in board['review'] %}{% include 'task_card.html' %}{% endfor %}</div></div>
+            <div class="kanban-column"><h3 class="column-title"><i class="ph ph-check-circle"></i> Готово</h3><div class="kanban-list" id="col-done" data-status="done">{% for task in board['done'] %}{% include 'task_card.html' %}{% endfor %}</div></div>
+        </div>
+        
+        {% elif current_view == 'list' %}
+        <div class="list-view">
+            <div id="bulk-actions" class="bulk-panel">
+                <span>Выбрано: <b id="selected-count">0</b></span>
+                <button onclick="bulkDelete()" class="btn-danger"><i class="ph ph-trash"></i> Удалить</button>
+            </div>
+            <table class="data-table">
+                <thead><tr><th style="width: 30px;"><input type="checkbox" id="select-all"></th><th>Задача</th><th>Статус</th><th>Дедлайн</th><th>Приоритет</th><th>Время</th><th></th></tr></thead>
+                <tbody>
+                    {% for task in all_tasks %}
+                    <tr class="{% if task['status'] == 'done' %}row-done{% endif %}">
+                        <td><input type="checkbox" class="task-checkbox" value="{{ task['id'] }}"></td>
+                        <td>
+                            <div class="task-title-cell">
+                                <a href="/task/{{ task['id'] }}" class="task-link">{{ task['title'] }}</a>
+                                {% for lbl in task['labels'] %}<span class="label-tag" style="background: {{ lbl['color'] }}15; color: {{ lbl['color'] }}; border: 1px solid {{ lbl['color'] }}40;">{{ lbl['name'] }}</span>{% endfor %}
+                            </div>
+                            {% if task['subtasks'] %}
+                            <div class="subtask-list-inline">
+                                {% for sub in task['subtasks'] %}
+                                    <div class="subtask-item {% if sub['is_done'] %}done{% endif %}">
+                                        <a href="/toggle_subtask/{{ sub['id'] }}/{{ task['id'] }}"><i class="ph {% if sub['is_done'] %}ph-check-square-offset{% else %}ph-square{% endif %}"></i></a> {{ sub['title'] }}
+                                    </div>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </td>
+                        <td><span class="status-badge status-{{ task['status'] }}">{% if task['status'] == 'todo' %}В планах{% elif task['status'] == 'in_progress' %}В работе{% elif task['status'] == 'review' %}На проверке{% elif task['status'] == 'done' %}Готово{% endif %}</span></td>
+                        <td class="{% if task['is_overdue'] %}text-red{% endif %}"><i class="ph ph-calendar"></i> {{ task['due_date'] or '—' }}</td>
+                        <td><span class="badge priority-{{ task['priority'] }}">{{ task['priority'] }}</span></td>
+                        <td><b class="timer-display" data-seconds="{{ task['total_seconds'] }}" data-active="{{ 1 if task['is_active'] else 0 }}"><i class="ph ph-timer"></i> 0м 0с</b></td>
+                        <td style="text-align: right;"><a href="/delete/{{ task['id'] }}" class="btn-icon text-muted" title="В корзину"><i class="ph ph-trash"></i></a></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% elif current_view == 'calendar' %}
+        <div class="calendar-view" style="padding: 20px 30px;"><div id='calendar'></div></div>
+        {% elif current_view == 'gantt' %}
+        <div class="gantt-view" style="padding: 20px 30px; background: var(--container-bg); border-radius: 12px; margin: 20px 30px; border: 1px solid var(--border-color);"><svg id="gantt"></svg></div>
+        {% endif %}
+    </main>
+
+    <script>
+        const themeToggle = document.getElementById('theme-toggle');
+        function updateThemeIcon() {
+            const isDark = document.documentElement.classList.contains('dark-theme');
+            themeToggle.innerHTML = isDark ? '<i class="ph ph-sun"></i>' : '<i class="ph ph-moon"></i>';
+        }
+        updateThemeIcon();
+        themeToggle.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark-theme');
+            localStorage.setItem('theme', document.documentElement.classList.contains('dark-theme') ? 'dark' : 'light');
+            updateThemeIcon();
+            if (window.calendar) window.location.reload(); 
+        });
+        
+        document.getElementById('sidebar-toggle').addEventListener('click', () => {
+            document.documentElement.classList.toggle('sidebar-collapsed');
+            localStorage.setItem('sidebar', document.documentElement.classList.contains('sidebar-collapsed') ? 'collapsed' : 'open');
+        });
+
+        function updateTimers() {
+            document.querySelectorAll('.timer-display').forEach(el => {
+                let seconds = parseInt(el.getAttribute('data-seconds'));
+                if (el.getAttribute('data-active') === '1') { seconds += 1; el.setAttribute('data-seconds', seconds); }
+                el.innerHTML = `<i class="ph ph-timer"></i> ${Math.floor(seconds / 60)}м ${seconds % 60}с`;
+            });
+        }
+        updateTimers(); setInterval(updateTimers, 1000);
+        
+        if (document.querySelector('.kanban-list')) {
+            document.querySelectorAll('.kanban-list').forEach(list => {
+                new Sortable(list, { group: 'kanban', animation: 150, ghostClass: 'sortable-ghost',
+                    onEnd: function (evt) {
+                        fetch(`/api/move_task/${evt.item.getAttribute('data-id')}/${evt.to.getAttribute('data-status')}`, { method: 'POST' })
+                        .then(() => { if(evt.to.getAttribute('data-status') == 'done') setTimeout(() => window.location.reload(), 500); });
+                    }
+                });
+            });
+        }
+        const calendarEl = document.getElementById('calendar');
+        if (calendarEl) {
+            const calendar = new FullCalendar.Calendar(calendarEl, {
+                initialView: 'dayGridMonth', locale: 'ru', firstDay: 1, events: '/api/calendar_tasks',
+                headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek' },
+                buttonText: { today: 'Сегодня', month: 'Месяц', week: 'Неделя' },
+                eventClick: function(info) { info.jsEvent.preventDefault(); if (info.event.url) window.location.href = info.event.url; }
+            });
+            calendar.render(); window.calendar = calendar;
+        }
+        const ganttEl = document.getElementById('gantt');
+        if (ganttEl) {
+            fetch('/api/gantt_tasks').then(res => res.json()).then(tasks => {
+                if(tasks.length > 0) { new Gantt("#gantt", tasks, { header_height: 50, column_width: 30, step: 24, view_modes: ['Day', 'Week', 'Month'], bar_height: 20, bar_corner_radius: 3, arrow_curve: 5, padding: 18, view_mode: 'Day', date_format: 'YYYY-MM-DD', custom_popup_html: null }); }
+                else { ganttEl.innerHTML = '<text style="fill: var(--text-muted);">Нет задач с дедлайнами для отображения.</text>'; }
+            });
+        }
+        const selectAll = document.getElementById('select-all');
+        const checkboxes = document.querySelectorAll('.task-checkbox');
+        const bulkPanel = document.getElementById('bulk-actions');
+        const selectedCount = document.getElementById('selected-count');
+        if (selectAll) {
+            selectAll.addEventListener('change', (e) => { checkboxes.forEach(cb => cb.checked = e.target.checked); updateBulkPanel(); });
+            checkboxes.forEach(cb => cb.addEventListener('change', updateBulkPanel));
+        }
+        function updateBulkPanel() {
+            const checked = document.querySelectorAll('.task-checkbox:checked');
+            selectedCount.textContent = checked.length;
+            bulkPanel.style.display = checked.length > 0 ? 'flex' : 'none';
+        }
+        function bulkDelete() {
+            const checked = Array.from(document.querySelectorAll('.task-checkbox:checked')).map(cb => cb.value);
+            if(checked.length === 0) return;
+            if(!confirm(`Удалить ${checked.length} задач в корзину?`)) return;
+            fetch('/api/bulk_delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task_ids: checked }) }).then(() => window.location.reload());
+        }
+    </script>
+</body>
+</html>

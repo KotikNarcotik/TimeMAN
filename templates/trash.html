@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Корзина - TimeMAN</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
+    <style>
+        .data-table { width: 100%; border-collapse: collapse; background: var(--container-bg); border-radius: 8px; box-shadow: var(--shadow); border: 1px solid var(--border-color); }
+        .data-table th, .data-table td { padding: 12px 15px; text-align: left; border-bottom: 1px solid var(--border-color); font-size: 14px; }
+        .data-table th { background: var(--item-bg); color: var(--text-muted); font-weight: 600; }
+    </style>
+</head>
+<body class="app-body" style="display: block; padding: 40px; background: var(--bg-color); overflow: auto;">
+    <div class="container" style="max-width: 900px; margin: 0 auto;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h1>🗑️ Корзина</h1>
+            <button id="theme-toggle" class="theme-btn">🌙</button>
+        </div>
+        <div style="margin-bottom: 20px;"><a href="/" style="color: #4a90e2; text-decoration: none; font-weight: bold;">← Назад к задачам</a></div>
+        <table class="data-table">
+            <thead><tr><th>Задача</th><th>Дедлайн</th><th>Действия</th></tr></thead>
+            <tbody>
+                {% for task in tasks %}
+                <tr>
+                    <td>{{ task['title'] }}</td>
+                    <td>{{ task['due_date'] or '—' }}</td>
+                    <td>
+                        <a href="/restore/{{ task['id'] }}" class="btn-primary" style="padding: 6px 12px; font-size: 12px; text-decoration: none;">Восстановить</a>
+                        <a href="/permanent_delete/{{ task['id'] }}" class="btn-stop" style="padding: 6px 12px; font-size: 12px; text-decoration: none;" onclick="return confirm('Удалить навсегда?');">Удалить навсегда</a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="3" style="text-align: center;">Корзина пуста</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <script>
+        const themeToggle = document.getElementById('theme-toggle');
+        if (document.documentElement.classList.contains('dark-theme')) themeToggle.textContent = '☀️';
+        themeToggle.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark-theme');
+            if (document.documentElement.classList.contains('dark-theme')) { localStorage.setItem('theme', 'dark'); themeToggle.textContent = '☀️'; } 
+            else { localStorage.setItem('theme', 'light'); themeToggle.textContent = '🌙'; }
+        });
+    </script>
+</body>
+</html>

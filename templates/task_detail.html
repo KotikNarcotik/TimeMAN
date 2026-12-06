@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ task['title'] }} - TimeMAN</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
+    <style>
+        .ql-toolbar { background: var(--item-bg); border-color: var(--border-color) !important; border-radius: 8px 8px 0 0; }
+        .ql-container { border-color: var(--border-color) !important; border-radius: 0 0 8px 8px; font-size: 16px; background: var(--container-bg); color: var(--text-color); }
+        .ql-editor { min-height: 200px; }
+        .dark-theme .ql-snow .ql-stroke { stroke: var(--text-color); }
+        .dark-theme .ql-snow .ql-fill { fill: var(--text-color); }
+        .dark-theme .ql-snow .ql-picker { color: var(--text-color); }
+        .tags-container { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+        .tag-checkbox { display: none; }
+        .tag-label { padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border-color); cursor: pointer; font-size: 13px; font-weight: 600; opacity: 0.5; transition: 0.2s; }
+        .tag-checkbox:checked + .tag-label { opacity: 1; border-color: currentColor; background: var(--item-bg); box-shadow: 0 0 10px currentColor; }
+    </style>
+</head>
+<body class="app-body" style="display: block; padding: 40px; background: var(--bg-color); overflow: auto;">
+    <div class="container" style="max-width: 900px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+            <a href="/" class="btn-secondary" style="text-decoration: none;"><i class="ph ph-arrow-left"></i> Назад</a>
+            <button id="theme-toggle" class="theme-btn" style="background: var(--item-bg); border-radius: 8px; padding: 8px;"><i class="ph ph-moon"></i></button>
+        </div>
+
+        <form action="/update_task/{{ task['id'] }}" method="POST" onsubmit="document.getElementById('description_input').value = quill.root.innerHTML;">
+            <input type="text" name="title" value="{{ task['title'] }}" required style="width: 100%; font-size: 32px; font-weight: 700; padding: 15px; margin-bottom: 25px; border: 1px solid transparent; border-bottom: 2px solid var(--border-color); background: transparent; color: var(--text-color); box-sizing: border-box; outline: none; transition: 0.2s;" onfocus="this.style.borderBottomColor='var(--accent)'" onblur="this.style.borderBottomColor='var(--border-color)'">
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 25px; background: var(--container-bg); padding: 20px; border-radius: 12px; border: 1px solid var(--border-color);">
+                <div>
+                    <label style="font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: block;">Проект</label>
+                    <select name="project_id" style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--item-bg); color: var(--text-color); box-sizing: border-box; outline: none;">
+                        {% for p in projects %}<option value="{{ p['id'] }}" {% if task['project_id'] == p['id'] %}selected{% endif %}>{{ p['name'] }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label style="font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: block;">Повторение</label>
+                    <select name="recurrence" style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--item-bg); color: var(--text-color); box-sizing: border-box; outline: none;">
+                        <option value="none" {% if task['recurrence'] == 'none' %}selected{% endif %}>Нет</option>
+                        <option value="daily" {% if task['recurrence'] == 'daily' %}selected{% endif %}>Каждый день</option>
+                        <option value="weekly" {% if task['recurrence'] == 'weekly' %}selected{% endif %}>Каждую неделю</option>
+                        <option value="monthly" {% if task['recurrence'] == 'monthly' %}selected{% endif %}>Каждый месяц</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: block;">Приоритет</label>
+                    <select name="priority" style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--item-bg); color: var(--text-color); box-sizing: border-box; outline: none;">
+                        <option value="Высокий" {% if task['priority'] == 'Высокий' %}selected{% endif %}>Высокий</option>
+                        <option value="Обычный" {% if task['priority'] == 'Обычный' %}selected{% endif %}>Обычный</option>
+                        <option value="Низкий" {% if task['priority'] == 'Низкий' %}selected{% endif %}>Низкий</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: block;">Дедлайн</label>
+                    <input type="date" name="due_date" value="{{ task['due_date'] }}" style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--item-bg); color: var(--text-color); box-sizing: border-box; outline: none;">
+                </div>
+                <div>
+                    <label style="font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: block;">Оценка (мин)</label>
+                    <input type="number" name="estimate" value="{{ task['estimated_min'] }}" style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--item-bg); color: var(--text-color); box-sizing: border-box; outline: none;">
+                </div>
+            </div>
+
+            <div style="margin-bottom: 25px;">
+                <label style="font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; display: block;">Метки</label>
+                <div class="tags-container">
+                    {% for lbl in all_labels %}
+                        <div>
+                            <input type="checkbox" name="labels" value="{{ lbl['id'] }}" id="lbl_{{ lbl['id'] }}" class="tag-checkbox" {% if lbl['id'] in task_label_ids %}checked{% endif %}>
+                            <label for="lbl_{{ lbl['id'] }}" class="tag-label" style="color: {{ lbl['color'] }}; border-color: {{ lbl['color'] }};">{{ lbl['name'] }}</label>
+                        </div>
+                    {% else %}
+                        <span style="font-size: 13px; color: var(--text-muted);">Тегов пока нет.</span>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <label style="font-size: 14px; font-weight: 600; margin-bottom: 12px; display: block;">Описание и заметки</label>
+            <div id="editor">{{ task['description'] | safe }}</div>
+            <input type="hidden" name="description" id="description_input">
+
+            <button type="submit" class="btn-primary" style="width: 100%; padding: 15px; margin-top: 25px; font-size: 16px;"><i class="ph ph-floppy-disk"></i> Сохранить изменения</button>
+        </form>
+
+        <hr style="margin: 40px 0; border: none; border-top: 1px solid var(--border-color);">
+        
+        <div style="display: flex; gap: 40px; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 300px;">
+                <h3 style="font-weight: 600; font-size: 18px; margin-bottom: 15px; display: flex; align-items: center; gap: 8px;"><i class="ph ph-list-checks" style="color: var(--accent);"></i> Подзадачи</h3>
+                <form action="/add_subtask/{{ task['id'] }}" method="POST" style="display: flex; gap: 10px; margin-bottom: 20px;">
+                    <input type="text" name="subtask_title" placeholder="Добавить шаг..." required style="flex: 1; padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--container-bg); color: var(--text-color); outline: none;">
+                    <button type="submit" class="btn-primary" style="padding: 12px;"><i class="ph ph-plus"></i></button>
+                </form>
+                <ul class="subtask-list" style="list-style: none; padding: 0; margin: 0;">
+                    {% for sub in subtasks %}
+                    <li style="display: flex; justify-content: space-between; align-items: center; padding: 12px; margin-bottom: 8px; background: var(--container-bg); border: 1px solid var(--border-color); border-radius: 8px; {% if sub['is_done'] %}opacity: 0.5;{% endif %}">
+                        <span style="flex: 1; {% if sub['is_done'] %}text-decoration: line-through;{% endif %}">{{ sub['title'] }}</span>
+                        <div style="display: flex; gap: 12px;">
+                            <a href="/toggle_subtask/{{ sub['id'] }}/{{ task['id'] }}" class="btn-icon {% if sub['is_done'] %}text-green{% else %}text-muted{% endif %}"><i class="ph {% if sub['is_done'] %}ph-check-square-offset{% else %}ph-square{% endif %}"></i></a>
+                            <a href="/delete_subtask/{{ sub['id'] }}/{{ task['id'] }}" class="btn-icon text-red"><i class="ph ph-trash"></i></a>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <div style="flex: 1; min-width: 300px;">
+                <h3 style="font-weight: 600; font-size: 18px; margin-bottom: 15px; display: flex; align-items: center; gap: 8px;"><i class="ph ph-timer" style="color: var(--accent);"></i> Учет времени</h3>
+                <div style="background: var(--container-bg); padding: 20px; border-radius: 12px; border: 1px solid var(--border-color); margin-bottom: 20px;">
+                    <div style="margin-bottom: 15px; font-size: 15px;">Всего затрачено: <b style="color: var(--accent); font-size: 18px;">{{ spent_str }}</b></div>
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                        {% if is_active %}
+                            <a href="/stop" class="btn-danger" style="flex: 1; text-align: center; text-decoration: none; padding: 12px; border-radius: 8px; font-weight: 600;"><i class="ph ph-stop"></i> Стоп</a>
+                        {% else %}
+                            <a href="/start/{{ task['id'] }}" class="btn-primary" style="flex: 1; text-align: center; text-decoration: none; padding: 12px; border-radius: 8px; font-weight: 600;"><i class="ph ph-play"></i> Старт</a>
+                        {% endif %}
+                        <form action="/add_manual_time/{{ task['id'] }}" method="POST" style="display: flex; gap: 5px; margin: 0; flex: 1;">
+                            <input type="number" name="minutes" placeholder="Мин" required min="1" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-color); outline: none;">
+                            <button type="submit" class="btn-secondary" style="padding: 10px;"><i class="ph ph-plus"></i></button>
+                        </form>
+                    </div>
+                </div>
+                <ul style="list-style: none; padding: 0; margin: 0; font-size: 14px; max-height: 250px; overflow-y: auto; padding-right: 5px;">
+                    {% for s in sessions %}
+                        {% if s['ended_at'] %}
+                        <li style="padding: 12px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+                            <span style="font-weight: 500;"><i class="ph ph-clock" style="color: var(--text-muted);"></i> {{ s['started_at'][11:16] }} — {{ s['ended_at'][11:16] }}</span>
+                            <span style="color: var(--text-muted); font-size: 13px;">{{ s['started_at'][:10] }}</span>
+                        </li>
+                        {% endif %}
+                    {% else %}
+                        <li style="color: var(--text-muted); text-align: center; padding: 20px;">Нет записей</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
+    <script>
+        var quill = new Quill('#editor', {
+            theme: 'snow',
+            modules: { toolbar: [[{ 'header': [1, 2, 3, false] }], ['bold', 'italic', 'underline', 'strike'], [{ 'list': 'ordered'}, { 'list': 'bullet' }], ['link', 'code-block'], ['clean']] }
+        });
+        const themeToggle = document.getElementById('theme-toggle');
+        function updateThemeIcon() {
+            const isDark = document.documentElement.classList.contains('dark-theme');
+            themeToggle.innerHTML = isDark ? '<i class="ph ph-sun"></i>' : '<i class="ph ph-moon"></i>';
+        }
+        updateThemeIcon();
+        themeToggle.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark-theme');
+            localStorage.setItem('theme', document.documentElement.classList.contains('dark-theme') ? 'dark' : 'light');
+            updateThemeIcon();
+        });
+    </script>
+</body>
+</html>

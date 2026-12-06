@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Регистрация - TimeMAN</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container" style="max-width: 400px; margin-top: 100px;">
+        <h1>Регистрация</h1>
+        
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <div style="color: red; margin-bottom: 15px; text-align: center;">{{ messages[0] }}</div>
+            {% endif %}
+        {% endwith %}
+
+        <form action="/register" method="POST" style="display: flex; flex-direction: column; gap: 15px;">
+            <input type="text" name="username" placeholder="Придумайте логин" required style="padding: 12px; border-radius: 6px; border: 1px solid #ccc; font-size: 16px;">
+            <input type="password" name="password" placeholder="Придумайте пароль" required style="padding: 12px; border-radius: 6px; border: 1px solid #ccc; font-size: 16px;">
+            <button type="submit" class="btn-start" style="padding: 12px; font-size: 16px;">Создать аккаунт</button>
+        </form>
+        
+        <p style="text-align: center; margin-top: 20px;">
+            Уже есть аккаунт? <a href="/login" style="color: #4a90e2;">Войти</a>
+        </p>
+    </div>
+</body>
+</html>
