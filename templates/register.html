@@ -4,26 +4,64 @@
     <meta charset="UTF-8">
     <title>Регистрация - TimeMAN</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
 </head>
-<body>
-    <div class="container" style="max-width: 400px; margin-top: 100px;">
-        <h1>Регистрация</h1>
+<body class="app-body" style="align-items: center; justify-content: center; background-color: var(--bg-color); position: relative;">
+    <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
+
+    <button id="theme-toggle" class="theme-btn" style="position: absolute; top: 20px; right: 20px; background: var(--input-bg); border-radius: 8px; padding: 8px; border: 1px solid var(--border-color); color: var(--text-color); z-index: 10;"><i class="ph ph-moon"></i></button>
+
+    <div class="glass-panel" style="width: 100%; max-width: 400px; padding: 40px; border-radius: 20px; text-align: center; z-index: 1;">
+        <h1 style="font-size: 32px; font-weight: 800; margin-bottom: 30px; background: linear-gradient(90deg, var(--accent), #0ea5e9); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Регистрация</h1>
         
         {% with messages = get_flashed_messages() %}
-            {% if messages %}
-                <div style="color: red; margin-bottom: 15px; text-align: center;">{{ messages[0] }}</div>
-            {% endif %}
+            {% if messages %}<div style="color: #ef4444; margin-bottom: 15px; font-size: 14px;">{{ messages[0] }}</div>{% endif %}
         {% endwith %}
 
         <form action="/register" method="POST" style="display: flex; flex-direction: column; gap: 15px;">
-            <input type="text" name="username" placeholder="Придумайте логин" required style="padding: 12px; border-radius: 6px; border: 1px solid #ccc; font-size: 16px;">
-            <input type="password" name="password" placeholder="Придумайте пароль" required style="padding: 12px; border-radius: 6px; border: 1px solid #ccc; font-size: 16px;">
-            <button type="submit" class="btn-start" style="padding: 12px; font-size: 16px;">Создать аккаунт</button>
+            <input type="text" name="username" placeholder="Придумайте логин" required style="padding: 14px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-size: 16px; outline: none;">
+            
+            <div style="position: relative;">
+                <input type="password" name="password" id="password-input" placeholder="Придумайте пароль" required style="width: 100%; padding: 14px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-size: 16px; outline: none; box-sizing: border-box; padding-right: 40px;">
+                <i class="ph ph-eye" id="toggle-password" style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); cursor: pointer; color: var(--text-color); opacity: 0.7; font-size: 20px; transition: 0.2s;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.7'"></i>
+            </div>
+            
+            <button type="submit" class="btn-primary" style="padding: 14px; font-size: 16px; margin-top: 10px;">Создать аккаунт</button>
         </form>
         
-        <p style="text-align: center; margin-top: 20px;">
-            Уже есть аккаунт? <a href="/login" style="color: #4a90e2;">Войти</a>
+        <p style="margin-top: 25px; font-size: 14px; color: var(--text-muted);">
+            Уже есть аккаунт? <a href="/login" style="color: var(--accent); text-decoration: none; font-weight: 600;">Войти</a>
         </p>
     </div>
+
+    <script>
+        function updateThemeIcon() {
+            const themeToggle = document.getElementById('theme-toggle');
+            themeToggle.innerHTML = document.documentElement.classList.contains('dark-theme') ? '<i class="ph ph-sun"></i>' : '<i class="ph ph-moon"></i>';
+        }
+        updateThemeIcon();
+        document.getElementById('theme-toggle').addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark-theme');
+            localStorage.setItem('theme', document.documentElement.classList.contains('dark-theme') ? 'dark' : 'light');
+            updateThemeIcon();
+        });
+
+        // Показать/скрыть пароль
+        const togglePassword = document.getElementById('toggle-password');
+        const passwordInput = document.getElementById('password-input');
+        togglePassword.addEventListener('click', () => {
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                togglePassword.classList.remove('ph-eye');
+                togglePassword.classList.add('ph-eye-closed');
+            } else {
+                passwordInput.type = 'password';
+                togglePassword.classList.remove('ph-eye-closed');
+                togglePassword.classList.add('ph-eye');
+            }
+        });
+    </script>
 </body>
 </html>

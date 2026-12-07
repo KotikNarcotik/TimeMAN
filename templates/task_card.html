@@ -1,5 +1,4 @@
-<div class="kanban-card glass-panel" data-id="{{ task['id'] }}">
-    <!-- Цветная полоска слева -->
+<div class="kanban-card glass-panel" data-id="{{ task['id'] }}" ondragover="event.preventDefault()" ondrop="dropLabelOnTask(event, {{ task['id'] }})">
     <div class="priority-strip priority-strip-{{ task['priority'] }}"></div>
     
     <div style="display: flex; justify-content: space-between; align-items: flex-start;">
@@ -9,7 +8,13 @@
     
     <div style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 5px;">
         {% for lbl in task['labels'] %}
-            <span class="label-tag" style="background: {{ lbl['color'] }}15; color: {{ lbl['color'] }}; border: 1px solid {{ lbl['color'] }}40;">{{ lbl['name'] }}</span>
+            <!-- Добавили onmousedown для блокировки SortableJS -->
+            <span class="label-tag" style="background: {{ lbl['color'] }}15; color: {{ lbl['color'] }}; border: 1px solid {{ lbl['color'] }}40; cursor: grab;"
+                  draggable="true" 
+                  onmousedown="event.stopPropagation()"
+                  ondragstart="dragLabelFromCard(event, {{ lbl['id'] }}, {{ task['id'] }})">
+                {{ lbl['name'] }}
+            </span>
         {% endfor %}
     </div>
 

@@ -4,41 +4,32 @@
     <meta charset="UTF-8">
     <title>Админ-панель - TimeMAN</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <style>
-        .report-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 20px;
-        }
-        .report-table th, .report-table td {
-            padding: 12px;
-            text-align: left;
-            border-bottom: 1px solid #ddd;
-        }
-        .report-table th {
-            background-color: #f8f9fa;
-            font-weight: bold;
-            color: #333;
-        }
-        .badge {
-            background: #e74c3c;
-            color: white;
-            padding: 4px 8px;
-            border-radius: 4px;
-            font-size: 12px;
-            font-weight: bold;
-        }
-    </style>
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
 </head>
-<body>
-    <div class="container">
-        <h1>👑 Админ-панель</h1>
-        
-        <div style="text-align: center; margin-bottom: 20px;">
-            <a href="/" style="color: #4a90e2; text-decoration: none; font-weight: bold;">← К моим задачам</a>
+<body class="app-body" style="display: block; padding: 40px; background: var(--bg-color); overflow: auto;">
+    <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
+
+    <div class="container glass-panel" style="max-width: 900px; margin: 0 auto; padding: 30px; position: relative; z-index: 1;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+            <h1 style="display: flex; align-items: center; gap: 10px;"><i class="ph ph-crown" style="color: #f59e0b;"></i> Админ-панель</h1>
+            <a href="/" class="btn-secondary" style="text-decoration: none; padding: 8px 16px; border-radius: 8px; color: var(--text-color);"><i class="ph ph-arrow-left"></i> На главную</a>
         </div>
 
-        <table class="report-table">
+        <!-- Блок статистики -->
+        <div class="dashboard-row" style="padding: 0 0 20px 0;">
+            <div class="dash-card glass-panel">
+                <div class="dash-icon" style="color: #3b82f6;"><i class="ph ph-users"></i></div>
+                <div><div class="dash-val">{{ total_users }}</div><div class="dash-label">Пользователей</div></div>
+            </div>
+            <div class="dash-card glass-panel">
+                <div class="dash-icon" style="color: #10b981;"><i class="ph ph-check-square"></i></div>
+                <div><div class="dash-val">{{ total_tasks }}</div><div class="dash-label">Всего задач</div></div>
+            </div>
+        </div>
+
+        <table class="data-table">
             <thead>
                 <tr>
                     <th>ID</th>
@@ -54,9 +45,9 @@
                     <td>{{ user['username'] }}</td>
                     <td>
                         {% if user['is_admin'] %}
-                            <span class="badge">Админ</span>
+                            <span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3);">👑 Админ</span>
                         {% else %}
-                            Пользователь
+                            <span class="badge" style="background: rgba(107, 114, 128, 0.15); color: var(--text-muted); border: 1px solid rgba(107, 114, 128, 0.3);">Пользователь</span>
                         {% endif %}
                     </td>
                     <td>{{ user['task_count'] }}</td>

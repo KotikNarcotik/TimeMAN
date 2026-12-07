@@ -5,7 +5,6 @@ import datetime
 import os
 
 app = Flask(__name__)
-# Ключ будет браться из переменных окружения хостинга, а локально работать заглушка
 app.secret_key = os.environ.get('SECRET_KEY', 'super_secret_key_123')
 
 with app.app_context():
@@ -30,6 +29,11 @@ def get_task_progress(task_id, conn):
     if not subtasks: return None
     done = sum(1 for s in subtasks if s['is_done'])
     return int((done / len(subtasks)) * 100)
+
+def parse_time_to_minutes(value, unit):
+    if unit == 'hour': return value * 60
+    if unit == 'day': return value * 1440
+    return value
 
 @app.route("/register", methods=['GET', 'POST'])
 def register():
@@ -74,7 +78,7 @@ def index():
     conn = db.get_db_connection()
     projects = conn.execute('SELECT * FROM projects WHERE user_id = ?', (session['user_id'],)).fetchall()
     if not projects:
-        conn.execute("INSERT INTO projects (user_id, name, color) VALUES (?, 'Личное', '#4a90e2')", (session['user_id'],))
+        conn.execute("INSERT INTO projects (user_id, name, color) VALUES (?, 'Личное', '#3b82f6')", (session['user_id'],))
         conn.commit()
         projects = conn.execute('SELECT * FROM projects WHERE user_id = ?', (session['user_id'],)).fetchall()
         
@@ -146,7 +150,7 @@ def add_project():
     if 'user_id' not in session: return redirect(url_for('login'))
     conn = db.get_db_connection()
     conn.execute('INSERT INTO projects (user_id, name, color) VALUES (?, ?, ?)', 
-                 (session['user_id'], request.form['project_name'], request.form.get('project_color', '#4a90e2')))
+                 (session['user_id'], request.form['project_name'], request.form.get('project_color', '#3b82f6')))
     conn.commit(); conn.close()
     return redirect(url_for('index'))
 
@@ -164,7 +168,7 @@ def add_label():
     if 'user_id' not in session: return redirect(url_for('login'))
     conn = db.get_db_connection()
     conn.execute('INSERT INTO labels (user_id, name, color) VALUES (?, ?, ?)', 
-                 (session['user_id'], request.form['label_name'], request.form.get('label_color', '#e5e7eb')))
+                 (session['user_id'], request.form['label_name'], request.form.get('label_color', '#ef4444')))
     conn.commit(); conn.close()
     return redirect(request.referrer or url_for('index'))
 
@@ -172,11 +176,15 @@ def add_label():
 def add_task():
     if 'user_id' not in session: return redirect(url_for('login'))
     project_id = request.form.get('project_id') or None
+    est_val = int(request.form.get('estimate', 0))
+    est_unit = request.form.get('time_unit', 'min')
+    est_min = parse_time_to_minutes(est_val, est_unit)
+
     conn = db.get_db_connection()
     conn.execute('''INSERT INTO tasks (user_id, project_id, title, priority, due_date, estimated_min) 
                     VALUES (?, ?, ?, ?, ?, ?)''', 
                  (session['user_id'], project_id, request.form['title'], 
-                  request.form.get('priority', 'Обычный'), request.form.get('due_date', ''), request.form.get('estimate', 0)))
+                  request.form.get('priority', 'Обычный'), request.form.get('due_date', ''), est_min))
     conn.commit(); conn.close()
     return redirect(request.referrer or url_for('index'))
 
@@ -203,11 +211,16 @@ def task_detail(task_id):
 @app.route("/update_task/<int:task_id>", methods=['POST'])
 def update_task(task_id):
     if 'user_id' not in session: return redirect(url_for('login'))
+    
+    est_val = int(request.form.get('estimate', 0))
+    est_unit = request.form.get('time_unit', 'min')
+    est_min = parse_time_to_minutes(est_val, est_unit)
+
     conn = db.get_db_connection()
     conn.execute('''UPDATE tasks SET title=?, description=?, project_id=?, priority=?, due_date=?, estimated_min=?, recurrence=? 
                     WHERE id=? AND user_id=?''', 
                  (request.form['title'], request.form['description'], request.form['project_id'], 
-                  request.form['priority'], request.form['due_date'], request.form['estimate'], 
+                  request.form['priority'], request.form['due_date'], est_min, 
                   request.form.get('recurrence', 'none'), task_id, session['user_id']))
                   
     conn.execute('DELETE FROM task_labels WHERE task_id = ?', (task_id,))
@@ -236,15 +249,6 @@ def api_move_task(task_id, new_status):
     conn.commit(); conn.close()
     return jsonify({"success": True})
 
-@app.route("/api/calendar_tasks")
-def api_calendar_tasks():
-    if 'user_id' not in session: return jsonify([])
-    conn = db.get_db_connection()
-    tasks = conn.execute('SELECT id, title, due_date, status FROM tasks WHERE user_id = ? AND due_date != "" AND is_deleted = 0', (session['user_id'],)).fetchall()
-    conn.close()
-    events = [{'id': t['id'], 'title': t['title'], 'start': t['due_date'], 'backgroundColor': '#10b981' if t['status']=='done' else '#f59e0b' if t['status']=='in_progress' else '#6366f1', 'url': f'/task/{t["id"]}'} for t in tasks]
-    return jsonify(events)
-
 @app.route("/api/gantt_tasks")
 def api_gantt_tasks():
     if 'user_id' not in session: return jsonify([])
@@ -258,6 +262,25 @@ def api_gantt_tasks():
         if t['due_date'] < start_date: start_date = t['due_date']
         gantt_tasks.append({'id': str(t['id']), 'name': t['title'], 'start': start_date, 'end': t['due_date'], 'progress': progress})
     return jsonify(gantt_tasks)
+
+@app.route("/api/add_label_to_task/<int:task_id>/<int:label_id>", methods=['POST'])
+def api_add_label_to_task(task_id, label_id):
+    if 'user_id' not in session: return jsonify({"error": "Unauthorized"}), 401
+    conn = db.get_db_connection()
+    exists = conn.execute('SELECT 1 FROM task_labels WHERE task_id = ? AND label_id = ?', (task_id, label_id)).fetchone()
+    if not exists:
+        conn.execute('INSERT INTO task_labels (task_id, label_id) VALUES (?, ?)', (task_id, label_id))
+        conn.commit()
+    conn.close()
+    return jsonify({"success": True})
+
+@app.route("/api/remove_label_from_task/<int:task_id>/<int:label_id>", methods=['POST'])
+def api_remove_label_from_task(task_id, label_id):
+    if 'user_id' not in session: return jsonify({"error": "Unauthorized"}), 401
+    conn = db.get_db_connection()
+    conn.execute('DELETE FROM task_labels WHERE task_id = ? AND label_id = ?', (task_id, label_id))
+    conn.commit(); conn.close()
+    return jsonify({"success": True})
 
 @app.route("/delete/<int:task_id>")
 def delete_task(task_id):
@@ -325,8 +348,13 @@ def delete_subtask(subtask_id, task_id):
 @app.route("/add_manual_time/<int:task_id>", methods=['POST'])
 def add_manual_time(task_id):
     if 'user_id' not in session: return redirect(url_for('login'))
+    
+    val = int(request.form.get('minutes', 0))
+    unit = request.form.get('time_unit', 'min')
+    mins = parse_time_to_minutes(val, unit)
+    
     conn = db.get_db_connection()
-    conn.execute('UPDATE tasks SET manual_minutes = manual_minutes + ? WHERE id = ? AND user_id = ?', (int(request.form.get('minutes', 0)), task_id, session['user_id']))
+    conn.execute('UPDATE tasks SET manual_minutes = manual_minutes + ? WHERE id = ? AND user_id = ?', (mins, task_id, session['user_id']))
     conn.commit(); conn.close()
     return redirect(url_for('task_detail', task_id=task_id))
 
@@ -380,9 +408,10 @@ def admin_panel():
     if not session.get('is_admin'): return "Доступ запрещен", 403
     conn = db.get_db_connection()
     users = conn.execute('SELECT id, username, is_admin, (SELECT COUNT(*) FROM tasks WHERE tasks.user_id = users.id AND is_deleted=0) as task_count FROM users').fetchall()
+    total_users = len(users)
+    total_tasks = conn.execute('SELECT COUNT(*) FROM tasks WHERE is_deleted = 0').fetchone()[0]
     conn.close()
-    return render_template('admin.html', users=users)
+    return render_template('admin.html', users=users, total_users=total_users, total_tasks=total_tasks)
 
 if __name__ == "__main__":
-    # Для хостинга: отключаем debug и включаем многопоточность
-    app.run(debug=False, threaded=True)
+    app.run(debug=True, threaded=True)
