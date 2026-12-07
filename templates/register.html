@@ -5,7 +5,10 @@
     <title>Регистрация - TimeMAN</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+    
+    <!-- ИКОНКИ CDN -->
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
     <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
 </head>
 <body class="app-body" style="align-items: center; justify-content: center; background-color: var(--bg-color); position: relative;">
@@ -48,7 +51,6 @@
             updateThemeIcon();
         });
 
-        // Показать/скрыть пароль
         const togglePassword = document.getElementById('toggle-password');
         const passwordInput = document.getElementById('password-input');
         togglePassword.addEventListener('click', () => {

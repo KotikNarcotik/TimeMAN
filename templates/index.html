@@ -6,30 +6,69 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
     
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
     <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
     <script>if (localStorage.getItem('sidebar') === 'collapsed') document.documentElement.classList.add('sidebar-collapsed');</script>
     
-    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="{{ url_for('static', filename='vendor/sortable.min.js') }}"></script>
     {% if current_view == 'calendar' %}
-        <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
+        <script src="{{ url_for('static', filename='vendor/fullcalendar.min.js') }}"></script>
     {% elif current_view == 'gantt' %}
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/frappe-gantt@0.6.1/dist/frappe-gantt.css">
-        <script src="https://cdn.jsdelivr.net/npm/frappe-gantt@0.6.1/dist/frappe-gantt.min.js"></script>
+        <link rel="stylesheet" href="{{ url_for('static', filename='vendor/frappe-gantt.css') }}">
+        <script src="{{ url_for('static', filename='vendor/frappe-gantt.min.js') }}"></script>
     {% endif %}
+    
     <style>
         .custom-select { position: relative; user-select: none; }
-        .custom-select-trigger { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-size: 14px; cursor: pointer; transition: 0.2s; min-width: 120px; }
+        .custom-select-trigger { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-size: 14px; cursor: pointer; transition: 0.2s; }
         .custom-select-trigger:hover { border-color: var(--accent); }
         .custom-select.open .custom-select-trigger { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); }
-        .custom-select-options { position: absolute; top: calc(100% + 5px); left: 0; right: 0; background: var(--dropdown-bg); backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-border); border-radius: 10px; box-shadow: var(--glass-shadow); z-index: 100; opacity: 0; visibility: hidden; transform: translateY(-10px); transition: 0.2s; max-height: 200px; overflow-y: auto; }
+        .custom-select-options { position: absolute; top: calc(100% + 5px); left: 0; right: 0; background: var(--dropdown-bg); backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-border); border-radius: 10px; box-shadow: var(--glass-shadow); z-index: 9999; opacity: 0; visibility: hidden; transform: translateY(-10px); transition: 0.2s; max-height: 200px; overflow-y: auto; }
         .custom-select.open .custom-select-options { opacity: 1; visibility: visible; transform: translateY(0); }
+        
         .custom-select-option { padding: 10px 14px; font-size: 14px; color: var(--text-color); cursor: pointer; transition: 0.1s; display: flex; align-items: center; gap: 8px; }
         .custom-select-option:hover { background: var(--item-bg); }
         .custom-select-option.selected { color: var(--accent); font-weight: 600; background: rgba(59, 130, 246, 0.1); }
+        
         .dot-red { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
         .dot-yellow { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
         .dot-green { width: 8px; height: 8px; border-radius: 50%; background: #10b981; }
+
+        /* Стили для выпадающей палитры */
+        .color-picker-options {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px; width: 140px; left: 0; right: auto;
+            bottom: calc(100% + 5px); top: auto;
+        }
+        .color-swatch {
+            width: 24px; height: 24px; border-radius: 50%; cursor: pointer;
+            border: 2px solid transparent; transition: 0.2s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2); margin: 0 auto;
+        }
+        .color-swatch:hover { transform: scale(1.15); }
+        .color-swatch.active { border-color: white; box-shadow: 0 0 0 2px var(--accent), 0 2px 5px rgba(0,0,0,0.3); }
+        
+        /* Маленький кружок в форме (без рамки) */
+        .color-trigger-circle {
+            width: 24px; height: 24px; border-radius: 50%; display: inline-block; cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        
+        /* Контейнер для тегов */
+        .labels-list {
+            display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px; margin-top: 10px;
+        }
+        .label-wrapper {
+            display: inline-flex; align-items: center; gap: 4px;
+        }
+        .label-wrapper .label-tag {
+            margin: 0; padding: 4px 8px;
+        }
+        .delete-label-btn {
+            font-size: 14px; opacity: 0.4; cursor: pointer; color: #ef4444; text-decoration: none;
+            display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; transition: 0.2s;
+        }
+        .delete-label-btn:hover { opacity: 1; background: rgba(239, 68, 68, 0.15); }
     </style>
 </head>
 <body class="app-body">
@@ -61,34 +100,77 @@
                     <a href="/delete_project/{{ p['id'] }}" class="btn-icon" onclick="return confirm('Удалить проект?');" style="font-size: 14px; opacity: 0.5;"><i class="ph ph-x"></i></a>
                 </div>
             {% endfor %}
-            <form action="/add_project" method="POST" class="sidebar-form">
-                <input type="text" name="project_name" placeholder="+ Новый проект" required>
-                <div class="sidebar-form-row">
-                    <input type="color" name="project_color" value="#3b82f6">
-                    <button type="submit" class="btn-primary btn-small">Создать</button>
+            
+            <!-- ФОРМА ПРОЕКТА -->
+            <form action="/add_project" method="POST" class="sidebar-form" style="background: var(--input-bg); padding: 10px; border-radius: 8px; margin-top: 10px;">
+                <input type="text" name="project_name" placeholder="+ Новый проект" required style="margin-bottom: 8px;">
+                
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <div class="custom-select" id="project-color-select" style="width: 34px; flex-shrink: 0;">
+                        <div class="custom-select-trigger" style="padding: 0; width: 34px; height: 34px; border-radius: 50%; border: none; background: transparent; box-shadow: none; justify-content: center;">
+                            <span class="color-trigger-circle" id="project-color-preview" style="background: #3b82f6;"></span>
+                        </div>
+                        <div class="custom-select-options color-picker-options">
+                            <div class="color-swatch active" style="background: #3b82f6;" data-color="#3b82f6"></div>
+                            <div class="color-swatch" style="background: #ef4444;" data-color="#ef4444"></div>
+                            <div class="color-swatch" style="background: #10b981;" data-color="#10b981"></div>
+                            <div class="color-swatch" style="background: #f59e0b;" data-color="#f59e0b"></div>
+                            <div class="color-swatch" style="background: #8b5cf6;" data-color="#8b5cf6"></div>
+                            <div class="color-swatch" style="background: #ec4899;" data-color="#ec4899"></div>
+                            <div class="color-swatch" style="background: #06b6d4;" data-color="#06b6d4"></div>
+                            <div class="color-swatch" style="background: #f97316;" data-color="#f97316"></div>
+                        </div>
+                        <input type="hidden" name="project_color" id="project-color-input" value="#3b82f6">
+                    </div>
+                    <button type="submit" class="btn-primary btn-small" style="flex: 1; height: 34px;">Создать</button>
                 </div>
             </form>
         </div>
 
         <div class="sidebar-projects" style="border-top: 1px solid var(--border-color); margin-top: 10px; padding-top: 10px;">
             <div class="projects-title">Теги</div>
-            <form action="/add_label" method="POST" class="sidebar-form">
-                <input type="text" name="label_name" placeholder="+ Новый тег" required>
-                <div class="sidebar-form-row">
-                    <input type="color" name="label_color" value="#ef4444">
-                    <button type="submit" class="btn-primary btn-small">Добавить</button>
+            
+            <!-- ФОРМА ТЕГА -->
+            <form action="/add_label" method="POST" class="sidebar-form" style="background: var(--input-bg); padding: 10px; border-radius: 8px;">
+                <input type="text" name="label_name" placeholder="+ Новый тег" required style="margin-bottom: 8px;">
+                
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <div class="custom-select" id="label-color-select" style="width: 34px; flex-shrink: 0;">
+                        <div class="custom-select-trigger" style="padding: 0; width: 34px; height: 34px; border-radius: 50%; border: none; background: transparent; box-shadow: none; justify-content: center;">
+                            <span class="color-trigger-circle" id="label-color-preview" style="background: #ef4444;"></span>
+                        </div>
+                        <div class="custom-select-options color-picker-options">
+                            <div class="color-swatch active" style="background: #ef4444;" data-color="#ef4444"></div>
+                            <div class="color-swatch" style="background: #f59e0b;" data-color="#f59e0b"></div>
+                            <div class="color-swatch" style="background: #10b981;" data-color="#10b981"></div>
+                            <div class="color-swatch" style="background: #3b82f6;" data-color="#3b82f6"></div>
+                            <div class="color-swatch" style="background: #8b5cf6;" data-color="#8b5cf6"></div>
+                            <div class="color-swatch" style="background: #ec4899;" data-color="#ec4899"></div>
+                            <div class="color-swatch" style="background: #06b6d4;" data-color="#06b6d4"></div>
+                            <div class="color-swatch" style="background: #f97316;" data-color="#f97316"></div>
+                        </div>
+                        <input type="hidden" name="label_color" id="label-color-input" value="#ef4444">
+                    </div>
+                    <button type="submit" class="btn-primary btn-small" style="flex: 1; height: 34px;">Добавить</button>
                 </div>
             </form>
+
+            <!-- Сетка тегов -->
             <div class="labels-list">
                 {% for lbl in all_labels %}
-                    <a href="/?label_id={{ lbl['id'] }}&view={{ current_view }}" 
-                       class="label-tag {% if current_label and current_label['id'] == lbl['id'] %}active{% endif %}" 
-                       style="background: {{ lbl['color'] }}15; color: {{ lbl['color'] }}; border: 1px solid {{ lbl['color'] }}40; cursor: grab;"
-                       draggable="true" 
-                       ondragstart="dragLabelFromMenu(event, {{ lbl['id'] }})"
-                       data-label-id="{{ lbl['id'] }}">
-                        {{ lbl['name'] }}
-                    </a>
+                    <div class="label-wrapper">
+                        <a href="/?label_id={{ lbl['id'] }}&view={{ current_view }}" 
+                           class="label-tag {% if current_label and current_label['id'] == lbl['id'] %}active{% endif %}" 
+                           style="background: {{ lbl['color'] }}15; color: {{ lbl['color'] }}; border: 1px solid {{ lbl['color'] }}40; cursor: grab;"
+                           draggable="true" 
+                           ondragstart="dragLabelFromMenu(event, {{ lbl['id'] }})"
+                           data-label-id="{{ lbl['id'] }}">
+                            {{ lbl['name'] }}
+                        </a>
+                        <a href="/delete_label/{{ lbl['id'] }}" class="delete-label-btn" onclick="return confirm('Удалить тег?');" title="Удалить тег">
+                            <i class="ph ph-x"></i>
+                        </a>
+                    </div>
                 {% endfor %}
             </div>
         </div>
@@ -145,7 +227,7 @@
             </div>
         </div>
 
-        <div class="add-task-container">
+        <div class="add-task-container" style="position: relative; z-index: 100;">
             <form action="/add_task" method="POST" class="inline-form glass-panel">
                 <input type="hidden" name="project_id" value="{{ current_project['id'] if current_project else '' }}">
                 <input type="text" name="title" placeholder="Что нужно сделать?" required class="main-input">
@@ -177,7 +259,6 @@
         </div>
         
         {% elif current_view == 'list' %}
-        <!-- ИСПРАВЛЕННЫЙ БЛОК СПИСКА -->
         <div class="list-view" style="margin: 20px 30px; padding: 0;">
             <div class="glass-panel" style="border-radius: 12px; overflow: hidden;">
                 <table class="data-table" style="margin: 0; width: 100%;">
@@ -215,6 +296,54 @@
     </div>
 
     <script>
+        document.querySelectorAll('.custom-select').forEach(select => {
+            const trigger = select.querySelector('.custom-select-trigger');
+            const hiddenInput = select.querySelector('input[type="hidden"]');
+            
+            // Логика для палитры цветов
+            if (select.id.includes('color')) {
+                select.querySelectorAll('.color-swatch').forEach(swatch => {
+                    swatch.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const color = swatch.getAttribute('data-color');
+                        
+                        // Ищем кружок внутри триггера
+                        const previewCircle = trigger.querySelector('.color-trigger-circle');
+                        if (previewCircle) previewCircle.style.background = color;
+                        
+                        hiddenInput.value = color;
+                        select.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active'));
+                        swatch.classList.add('active');
+                        select.classList.remove('open');
+                    });
+                });
+            } 
+            // Логика для обычных селектов (приоритет)
+            else {
+                const options = select.querySelectorAll('.custom-select-option');
+                const valueDisplay = select.querySelector('.custom-select-value');
+                
+                options.forEach(option => {
+                    option.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        hiddenInput.value = option.getAttribute('data-value');
+                        if (valueDisplay) valueDisplay.innerHTML = option.innerHTML;
+                        options.forEach(o => o.classList.remove('selected'));
+                        option.classList.add('selected');
+                        select.classList.remove('open');
+                    });
+                });
+            }
+
+            trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                document.querySelectorAll('.custom-select').forEach(s => { if (s !== select) s.classList.remove('open'); });
+                select.classList.toggle('open');
+            });
+        });
+        
+        document.addEventListener('click', () => document.querySelectorAll('.custom-select').forEach(s => s.classList.remove('open')));
+
         let draggedLabelId = null;
         let draggedTaskId = null;
 
@@ -237,11 +366,7 @@
             ev.preventDefault();
             ev.stopPropagation();
             if (!draggedLabelId || draggedTaskId) return;
-            
-            fetch(`/api/add_label_to_task/${taskId}/${draggedLabelId}`, { method: 'POST' })
-            .then(res => res.json())
-            .then(data => { if(data.success) window.location.reload(); });
-            
+            fetch(`/api/add_label_to_task/${taskId}/${draggedLabelId}`, { method: 'POST' }).then(res => res.json()).then(data => { if(data.success) window.location.reload(); });
             draggedLabelId = null;
         }
 
@@ -249,38 +374,11 @@
         document.body.addEventListener('drop', (e) => {
             e.preventDefault();
             if (draggedLabelId && draggedTaskId) {
-                fetch(`/api/remove_label_from_task/${draggedTaskId}/${draggedLabelId}`, { method: 'POST' })
-                .then(res => res.json())
-                .then(data => { if(data.success) window.location.reload(); });
+                fetch(`/api/remove_label_from_task/${draggedTaskId}/${draggedLabelId}`, { method: 'POST' }).then(res => res.json()).then(data => { if(data.success) window.location.reload(); });
             }
             draggedLabelId = null;
             draggedTaskId = null;
         });
-
-        document.querySelectorAll('.custom-select').forEach(select => {
-            const trigger = select.querySelector('.custom-select-trigger');
-            const options = select.querySelectorAll('.custom-select-option');
-            const hiddenInput = select.querySelector('input[type="hidden"]');
-            const valueDisplay = select.querySelector('.custom-select-value');
-
-            trigger.addEventListener('click', (e) => {
-                e.stopPropagation();
-                document.querySelectorAll('.custom-select').forEach(s => { if (s !== select) s.classList.remove('open'); });
-                select.classList.toggle('open');
-            });
-
-            options.forEach(option => {
-                option.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    hiddenInput.value = option.getAttribute('data-value');
-                    valueDisplay.innerHTML = option.innerHTML;
-                    options.forEach(o => o.classList.remove('selected'));
-                    option.classList.add('selected');
-                    select.classList.remove('open');
-                });
-            });
-        });
-        document.addEventListener('click', () => document.querySelectorAll('.custom-select').forEach(s => s.classList.remove('open')));
 
         function updateClock() { document.getElementById('clock-time').textContent = new Date().toLocaleTimeString('ru-RU'); }
         setInterval(updateClock, 1000); updateClock();

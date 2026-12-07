@@ -4,35 +4,61 @@
     <meta charset="UTF-8">
     <title>Отчёт - TimeMAN</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+    
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="{{ url_for('static', filename='vendor/chart.js') }}"></script>
+    
     <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
     <style>
         .report-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
         .report-table th, .report-table td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border-color); color: var(--text-color); }
-        .report-table th { background-color: var(--item-bg); font-weight: bold; }
+        .report-table th { background-color: var(--item-bg); font-weight: bold; color: var(--text-muted); font-size: 12px; text-transform: uppercase; }
         .chart-container { position: relative; height: 300px; width: 100%; margin-bottom: 30px; }
     </style>
 </head>
 <body class="app-body" style="display: block; padding: 40px; background: var(--bg-color); overflow: auto;">
-    <div class="container" style="max-width: 800px; margin: 0 auto;">
-        <div style="display: flex; justify-content: space-between; align-items: center;">
-            <h1 style="display: flex; align-items: center; gap: 10px;"><i class="ph ph-chart-pie-slice"></i> Отчёт</h1>
-            <button id="theme-toggle" class="theme-btn" style="font-size: 24px;"><i class="ph ph-moon"></i></button>
+    <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
+
+    <div class="container glass-panel" style="max-width: 900px; margin: 0 auto; padding: 30px; border-radius: 16px; position: relative; z-index: 1;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+            <h1 style="display: flex; align-items: center; gap: 10px; margin: 0;"><i class="ph ph-chart-pie-slice" style="color: var(--accent);"></i> Аналитика</h1>
+            <div style="display: flex; gap: 10px;">
+                <a href="/" class="btn-secondary" style="text-decoration: none; padding: 8px 16px; border-radius: 8px; color: var(--text-color);"><i class="ph ph-arrow-left"></i> Назад</a>
+                <button id="theme-toggle" class="theme-btn" style="background: var(--input-bg); border-radius: 8px; padding: 8px; border: 1px solid var(--border-color); color: var(--text-color);"><i class="ph ph-moon"></i></button>
+            </div>
         </div>
-        <div style="margin-bottom: 20px;">
-            <a href="/" class="btn-secondary" style="text-decoration: none; display: inline-flex;"><i class="ph ph-arrow-left"></i> Назад к задачам</a>
+
+        <!-- Сводка -->
+        <div class="dashboard-row" style="padding: 0 0 20px 0; gap: 20px;">
+            <div class="dash-card glass-panel" style="flex: 1;">
+                <div class="dash-icon" style="color: #3b82f6;"><i class="ph ph-clock"></i></div>
+                <div><div class="dash-val">{{ total_spent }} м</div><div class="dash-label">Всего потрачено</div></div>
+            </div>
+            <div class="dash-card glass-panel" style="flex: 1;">
+                <div class="dash-icon" style="color: #f59e0b;"><i class="ph ph-target"></i></div>
+                <div><div class="dash-val">{{ total_est }} м</div><div class="dash-label">Общий план</div></div>
+            </div>
         </div>
+
         {% if project_stats %}
-        <div class="chart-container"><canvas id="projectChart"></canvas></div>
+        <div class="chart-container">
+            <canvas id="projectChart"></canvas>
+        </div>
         {% endif %}
+
         <table class="report-table">
             <thead><tr><th>Задача</th><th>План (мин)</th><th>Факт (мин)</th><th>Эффективность</th></tr></thead>
             <tbody>
                 {% for item in report_data %}
-                <tr><td>{{ item.title }}</td><td>{{ item.estimated_min }}</td><td>{{ item.spent_min }}</td><td>{{ item.efficiency }}</td></tr>
+                <tr>
+                    <td style="font-weight: 500;">{{ item.title }}</td>
+                    <td>{{ item.estimated_min }}</td>
+                    <td style="color: var(--accent); font-weight: bold;">{{ item.spent_min }}</td>
+                    <td>{{ item.efficiency }}</td>
+                </tr>
                 {% else %}
-                <tr><td colspan="4" style="text-align: center;">Нет данных</td></tr>
+                <tr><td colspan="4" style="text-align: center; color: var(--text-muted);">Нет данных для отображения</td></tr>
                 {% endfor %}
             </tbody>
             {% if report_data %}
@@ -40,6 +66,7 @@
             {% endif %}
         </table>
     </div>
+    
     <script>
         const themeToggle = document.getElementById('theme-toggle');
         function updateThemeIcon() {
@@ -51,14 +78,32 @@
             document.documentElement.classList.toggle('dark-theme');
             localStorage.setItem('theme', document.documentElement.classList.contains('dark-theme') ? 'dark' : 'light');
             updateThemeIcon();
+            if (window.myChart) window.myChart.options.plugins.legend.labels.color = getComputedStyle(document.documentElement).getPropertyValue('--text-color');
+            if (window.myChart) window.myChart.update();
         });
+
         const projectStats = {{ project_stats | tojson }};
         const ctx = document.getElementById('projectChart');
         if (ctx && Object.keys(projectStats).length > 0) {
-            new Chart(ctx, {
+            window.myChart = new Chart(ctx, {
                 type: 'doughnut',
-                data: { labels: Object.keys(projectStats), datasets: [{ data: Object.values(projectStats), backgroundColor: ['#4f46e5', '#10b981', '#ef4444', '#f59e0b', '#8b5cf6', '#06b6d4'], borderWidth: 0 }] },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: getComputedStyle(document.documentElement).getPropertyValue('--text-color') } } } }
+                data: { 
+                    labels: Object.keys(projectStats), 
+                    datasets: [{ 
+                        data: Object.values(projectStats), 
+                        backgroundColor: ['#3b82f6', '#10b981', '#ef4444', '#f59e0b', '#8b5cf6', '#06b6d4'], 
+                        borderWidth: 0,
+                        hoverOffset: 10
+                    }] 
+                },
+                options: { 
+                    responsive: true, 
+                    maintainAspectRatio: false, 
+                    cutout: '70%',
+                    plugins: { 
+                        legend: { position: 'right', labels: { color: getComputedStyle(document.documentElement).getPropertyValue('--text-color'), font: { family: 'inherit', size: 14 } } } 
+                    } 
+                }
             });
         }
     </script>

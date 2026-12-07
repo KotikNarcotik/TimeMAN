@@ -172,6 +172,15 @@ def add_label():
     conn.commit(); conn.close()
     return redirect(request.referrer or url_for('index'))
 
+@app.route("/delete_label/<int:label_id>")
+def delete_label(label_id):
+    if 'user_id' not in session: return redirect(url_for('login'))
+    conn = db.get_db_connection()
+    conn.execute('DELETE FROM task_labels WHERE label_id = ?', (label_id,))
+    conn.execute('DELETE FROM labels WHERE id = ? AND user_id = ?', (label_id, session['user_id']))
+    conn.commit(); conn.close()
+    return redirect(request.referrer or url_for('index'))
+
 @app.route("/add_task", methods=['POST'])
 def add_task():
     if 'user_id' not in session: return redirect(url_for('login'))

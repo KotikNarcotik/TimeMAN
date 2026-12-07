@@ -247,3 +247,231 @@ input[type="number"] { -moz-appearance: textfield; }
 .dark-theme .ql-snow .ql-picker-label, .dark-theme .ql-snow .ql-picker-item {
     color: var(--text-color) !important;
 }
+
+/* ФИКС ТАБЛИЦЫ (чтобы меню не обрезалось, но углы остались круглыми) */
+.data-table { 
+    width: 100%; 
+    border-collapse: separate; 
+    border-spacing: 0; 
+    background: transparent; 
+}
+.data-table thead th:first-child { border-top-left-radius: 12px; }
+.data-table thead th:last-child { border-top-right-radius: 12px; }
+.data-table tbody tr:last-child td:first-child { border-bottom-left-radius: 12px; }
+.data-table tbody tr:last-child td:last-child { border-bottom-right-radius: 12px; }
+/* Стили для удаления тега */
+.label-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+    margin-bottom: 4px;
+    width: 100%;
+}
+.label-wrapper .label-tag {
+    margin-left: 0;
+    flex: 1;
+    text-align: center;
+}
+.delete-label-btn {
+    opacity: 0.4;
+    transition: 0.2s;
+    cursor: pointer;
+    color: #ef4444;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+}
+.delete-label-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.1);
+}
+/* Фикс для тегов (чтобы не растягивались) */
+.labels-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 10px;
+    margin-top: 10px;
+}
+
+.label-wrapper {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: transparent;
+}
+
+.label-wrapper .label-tag {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    padding: 4px 8px;
+}
+
+.delete-label-btn {
+    font-size: 14px;
+    opacity: 0.4;
+    cursor: pointer;
+    color: #ef4444;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    transition: 0.2s;
+}
+
+.delete-label-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.15);
+}
+/* Фикс для тегов (чтобы не растягивались) */
+.labels-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 10px;
+    margin-top: 10px;
+}
+
+.label-wrapper {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: transparent;
+}
+
+.label-wrapper .label-tag {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    padding: 4px 8px;
+}
+
+.delete-label-btn {
+    font-size: 14px;
+    opacity: 0.4;
+    cursor: pointer;
+    color: #ef4444;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    transition: 0.2s;
+}
+
+.delete-label-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.15);
+}
+/* СТИЛИЗАЦИЯ КАЛЕНДАРЯ (FullCalendar) */
+.fc {
+    --fc-border-color: var(--border-color);
+    --fc-button-bg-color: var(--input-bg);
+    --fc-button-border-color: var(--border-color);
+    --fc-button-text-color: var(--text-color);
+    --fc-button-hover-bg-color: var(--accent);
+    --fc-button-hover-border-color: var(--accent);
+    --fc-button-active-bg-color: var(--accent);
+    --fc-button-active-border-color: var(--accent);
+    --fc-page-bg-color: transparent;
+    --fc-neutral-bg-color: var(--item-bg);
+    --fc-list-event-hover-bg-color: var(--border-color);
+    color: var(--text-color);
+    font-family: inherit;
+}
+
+.fc-theme-standard .fc-scrollgrid {
+    border: none;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.fc-theme-standard td, .fc-theme-standard th {
+    border-color: var(--border-color);
+}
+
+/* Дни недели */
+.fc-col-header-cell {
+    background: var(--item-bg);
+    padding: 12px 0;
+}
+.fc-col-header-cell-cushion {
+    color: var(--text-muted);
+    text-decoration: none;
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.5px;
+}
+
+/* Ячейки дней */
+.fc-daygrid-day {
+    background: transparent;
+    transition: 0.2s;
+}
+.fc-daygrid-day:hover {
+    background: var(--input-bg);
+}
+.fc-daygrid-day-number {
+    color: var(--text-color);
+    text-decoration: none;
+    font-weight: 500;
+    font-size: 14px;
+    padding: 8px !important;
+}
+
+/* Сегодняшний день */
+.fc-day-today {
+    background: rgba(59, 130, 246, 0.08) !important;
+    border: 1px solid rgba(59, 130, 246, 0.3) !important;
+}
+.fc-day-today .fc-daygrid-day-number {
+    color: var(--accent);
+    font-weight: 800;
+    background: rgba(59, 130, 246, 0.1);
+    border-radius: 50%;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 4px;
+}
+
+/* События (задачи в календаре) */
+.fc-event {
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    margin: 2px 4px !important;
+}
+
+/* Кнопки навигации */
+.fc-button {
+    text-transform: capitalize;
+    font-weight: 600;
+    padding: 8px 16px;
+    border-radius: 8px;
+    transition: 0.2s;
+    box-shadow: none !important;
+}
+.fc-toolbar-title {
+    font-weight: 800;
+    font-size: 22px !important;
+    color: var(--text-color);
+}
