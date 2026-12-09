@@ -6,10 +6,8 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
     
-    <!-- Локальный Quill -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/quill.snow.css') }}">
-    
-    <!-- ИКОНКИ CDN -->
+    <!-- Quill и Иконки CDN -->
+    <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
     
     <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
@@ -245,7 +243,7 @@
         <i class="ph ph-clock"></i> <span id="clock-time">00:00:00</span>
     </div>
 
-    <script src="{{ url_for('static', filename='vendor/quill.js') }}"></script>
+    <script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
     <script>
         var quill = new Quill('#editor', {
             theme: 'snow',

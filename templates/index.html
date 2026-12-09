@@ -6,17 +6,19 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
     
+    <!-- ИКОНКИ CDN -->
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
 
     <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
     <script>if (localStorage.getItem('sidebar') === 'collapsed') document.documentElement.classList.add('sidebar-collapsed');</script>
     
-    <script src="{{ url_for('static', filename='vendor/sortable.min.js') }}"></script>
+    <!-- БИБЛИОТЕКИ CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
     {% if current_view == 'calendar' %}
-        <script src="{{ url_for('static', filename='vendor/fullcalendar.min.js') }}"></script>
+        <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
     {% elif current_view == 'gantt' %}
-        <link rel="stylesheet" href="{{ url_for('static', filename='vendor/frappe-gantt.css') }}">
-        <script src="{{ url_for('static', filename='vendor/frappe-gantt.min.js') }}"></script>
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/frappe-gantt@0.6.1/dist/frappe-gantt.css">
+        <script src="https://cdn.jsdelivr.net/npm/frappe-gantt@0.6.1/dist/frappe-gantt.min.js"></script>
     {% endif %}
     
     <style>
@@ -31,9 +33,9 @@
         .custom-select-option:hover { background: var(--item-bg); }
         .custom-select-option.selected { color: var(--accent); font-weight: 600; background: rgba(59, 130, 246, 0.1); }
         
-        .dot-red { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
-        .dot-yellow { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
-        .dot-green { width: 8px; height: 8px; border-radius: 50%; background: #10b981; }
+        .dot-red { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; display: inline-block; }
+        .dot-yellow { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; display: inline-block; }
+        .dot-green { width: 8px; height: 8px; border-radius: 50%; background: #10b981; display: inline-block; }
 
         /* Стили для выпадающей палитры */
         .color-picker-options {
@@ -48,22 +50,14 @@
         .color-swatch:hover { transform: scale(1.15); }
         .color-swatch.active { border-color: white; box-shadow: 0 0 0 2px var(--accent), 0 2px 5px rgba(0,0,0,0.3); }
         
-        /* Маленький кружок в форме (без рамки) */
         .color-trigger-circle {
             width: 24px; height: 24px; border-radius: 50%; display: inline-block; cursor: pointer;
             box-shadow: 0 2px 5px rgba(0,0,0,0.2);
         }
         
-        /* Контейнер для тегов */
-        .labels-list {
-            display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px; margin-top: 10px;
-        }
-        .label-wrapper {
-            display: inline-flex; align-items: center; gap: 4px;
-        }
-        .label-wrapper .label-tag {
-            margin: 0; padding: 4px 8px;
-        }
+        .labels-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px; margin-top: 10px; }
+        .label-wrapper { display: inline-flex; align-items: center; gap: 4px; }
+        .label-wrapper .label-tag { margin: 0; padding: 4px 8px; }
         .delete-label-btn {
             font-size: 14px; opacity: 0.4; cursor: pointer; color: #ef4444; text-decoration: none;
             display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; transition: 0.2s;
@@ -101,7 +95,6 @@
                 </div>
             {% endfor %}
             
-            <!-- ФОРМА ПРОЕКТА -->
             <form action="/add_project" method="POST" class="sidebar-form" style="background: var(--input-bg); padding: 10px; border-radius: 8px; margin-top: 10px;">
                 <input type="text" name="project_name" placeholder="+ Новый проект" required style="margin-bottom: 8px;">
                 
@@ -130,7 +123,6 @@
         <div class="sidebar-projects" style="border-top: 1px solid var(--border-color); margin-top: 10px; padding-top: 10px;">
             <div class="projects-title">Теги</div>
             
-            <!-- ФОРМА ТЕГА -->
             <form action="/add_label" method="POST" class="sidebar-form" style="background: var(--input-bg); padding: 10px; border-radius: 8px;">
                 <input type="text" name="label_name" placeholder="+ Новый тег" required style="margin-bottom: 8px;">
                 
@@ -155,7 +147,6 @@
                 </div>
             </form>
 
-            <!-- Сетка тегов -->
             <div class="labels-list">
                 {% for lbl in all_labels %}
                     <div class="label-wrapper">
@@ -233,9 +224,12 @@
                 <input type="text" name="title" placeholder="Что нужно сделать?" required class="main-input">
                 <input type="date" name="due_date">
                 
+                <!-- ИСПРАВЛЕННЫЙ СЕЛЕКТ ПРИОРИТЕТА -->
                 <div class="custom-select" id="main-select-priority">
                     <div class="custom-select-trigger">
-                        <span class="custom-select-value"><span class="dot-yellow"></span> Обычный</span>
+                        <span class="custom-select-value">
+                            <span class="dot-yellow" id="priority-dot"></span> <span id="priority-text">Обычный</span>
+                        </span>
                         <i class="ph ph-caret-down"></i>
                     </div>
                     <div class="custom-select-options">
@@ -302,15 +296,12 @@
             
             // Логика для палитры цветов
             if (select.id.includes('color')) {
+                const previewCircle = trigger.querySelector('.color-trigger-circle');
                 select.querySelectorAll('.color-swatch').forEach(swatch => {
                     swatch.addEventListener('click', (e) => {
                         e.stopPropagation();
                         const color = swatch.getAttribute('data-color');
-                        
-                        // Ищем кружок внутри триггера
-                        const previewCircle = trigger.querySelector('.color-trigger-circle');
                         if (previewCircle) previewCircle.style.background = color;
-                        
                         hiddenInput.value = color;
                         select.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active'));
                         swatch.classList.add('active');
@@ -322,12 +313,25 @@
             else {
                 const options = select.querySelectorAll('.custom-select-option');
                 const valueDisplay = select.querySelector('.custom-select-value');
+                const priorityText = select.querySelector('#priority-text');
+                const priorityDot = select.querySelector('#priority-dot');
                 
                 options.forEach(option => {
                     option.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        hiddenInput.value = option.getAttribute('data-value');
-                        if (valueDisplay) valueDisplay.innerHTML = option.innerHTML;
+                        const val = option.getAttribute('data-value');
+                        hiddenInput.value = val;
+                        
+                        if (priorityText && priorityDot) {
+                            priorityText.textContent = val;
+                            priorityDot.className = ''; 
+                            if (val === 'Высокий') priorityDot.classList.add('dot-red');
+                            else if (val === 'Обычный') priorityDot.classList.add('dot-yellow');
+                            else if (val === 'Низкий') priorityDot.classList.add('dot-green');
+                        } else if (valueDisplay) {
+                            valueDisplay.innerHTML = option.innerHTML;
+                        }
+
                         options.forEach(o => o.classList.remove('selected'));
                         option.classList.add('selected');
                         select.classList.remove('open');
