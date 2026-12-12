@@ -51,6 +51,17 @@
         .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; }
         .modal-header h2 { margin: 0; font-size: 20px; }
         .modal-close { background: none; border: none; font-size: 24px; color: var(--text-muted); cursor: pointer; transition: 0.2s; }
+        #rename-project-modal .rename-project-content { width: min(420px, calc(100vw - 32px)); padding: 24px; background: var(--dropdown-bg); border: 1px solid var(--glass-border); color: var(--text-color); border-radius: 18px; box-shadow: var(--glass-shadow); }
+        #rename-project-modal .modal-header { align-items: flex-start; margin-bottom: 18px; }
+        #rename-project-modal .rename-title { display: flex; gap: 12px; align-items: center; }
+        #rename-project-modal .rename-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 40px; border-radius: 12px; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--input-bg)); }
+        #rename-project-modal .rename-title h2 { font-size: 18px; }
+        #rename-project-modal .rename-subtitle { margin: 4px 0 0; color: var(--text-muted); font-size: 13px; font-weight: 400; }
+        #rename-project-modal .rename-field-label { display: block; margin-bottom: 7px; color: var(--text-muted); font-size: 12px; font-weight: 700; }
+        #rename-project-modal input { width: 100%; box-sizing: border-box; padding: 11px 12px; border: 1px solid var(--border-color); border-radius: 10px; outline: none; color: var(--text-color); background: var(--input-bg); }
+        #rename-project-modal input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+        #rename-project-modal .rename-actions { display: flex; gap: 10px; margin-top: 18px; }
+        #rename-project-modal .rename-actions button { min-height: 40px; flex: 1; }
         .modal-close:hover { color: #ef4444; }
         .settings-group { margin-bottom: 15px; }
         .settings-group label { display: block; font-size: 13px; color: var(--text-muted); margin-bottom: 5px; font-weight: 600; }
@@ -379,7 +390,7 @@
                     <label>Telegram-бот</label>
                     {% if user_settings['telegram_id'] %}
                         <div style="color: #10b981; font-weight: bold; margin-bottom: 5px;">✅ Бот привязан!</div>
-                        <div style="font-size: 12px; color: var(--text-muted);">Напиши боту: #Проект Задача или просто текст.</div>
+                        <div style="font-size: 12px; color: var(--text-muted);">Создавай задачи кнопкой или сообщением. Кнопка «⏰ Напоминание» отправит сообщение в Telegram в выбранное время.</div>
                     {% else %}
                         <button type="button" class="btn-secondary" onclick="generateTgCode()" style="width: 100%;">Привязать Telegram</button>
                         <div id="tg-code-display" style="display: none; margin-top: 10px; text-align: center;">
@@ -399,17 +410,20 @@
     </div>
 
     <div class="modal-overlay" id="rename-project-modal">
-        <div class="modal-content">
+        <div class="modal-content rename-project-content">
             <div class="modal-header">
-                <h2><i class="ph ph-pencil-simple"></i> Переименовать проект</h2>
+                <div class="rename-title">
+                    <span class="rename-icon"><i class="ph ph-pencil-simple"></i></span>
+                    <div><h2>Переименовать проект</h2><p class="rename-subtitle">Название обновится во всех списках.</p></div>
+                </div>
                 <button class="modal-close" type="button" onclick="closeProjectRename()">&times;</button>
             </div>
             <form id="rename-project-form">
-                <label class="settings-group" for="rename-project-name">Название проекта</label>
+                <label class="rename-field-label" for="rename-project-name">Название проекта</label>
                 <input id="rename-project-name" name="project_name" type="text" maxlength="80" required>
-                <div style="display: flex; gap: 8px; margin-top: 16px;">
-                    <button class="btn-secondary" type="button" onclick="closeProjectRename()" style="flex: 1;">Отмена</button>
-                    <button class="btn-primary" type="submit" style="flex: 1;">Сохранить</button>
+                <div class="rename-actions">
+                    <button class="btn-secondary" type="button" onclick="closeProjectRename()">Отмена</button>
+                    <button class="btn-primary" type="submit"><i class="ph ph-check"></i> Сохранить</button>
                 </div>
             </form>
         </div>
@@ -497,11 +511,40 @@
 
         // --- 3. DRAG & DROP ТЕГОВ ---
         let draggedLabelId = null; let draggedTaskId = null;
-        function dragLabelFromMenu(ev, labelId) { draggedLabelId = labelId; draggedTaskId = null; ev.dataTransfer.setData("text/plain", labelId); ev.dataTransfer.effectAllowed = "copy"; }
-        function dragLabelFromCard(ev, labelId, taskId) { ev.stopPropagation(); draggedLabelId = labelId; draggedTaskId = taskId; ev.dataTransfer.setData("text/plain", labelId); ev.dataTransfer.effectAllowed = "move"; }
-        function dropLabelOnTask(ev, taskId) { ev.preventDefault(); ev.stopPropagation(); if (!draggedLabelId || draggedTaskId) return; fetch(`/api/add_label_to_task/${taskId}/${draggedLabelId}`, { method: 'POST' }).then(res => res.json()).then(data => { if(data.success) window.location.reload(); }); draggedLabelId = null; }
-        document.body.addEventListener('dragover', (e) => e.preventDefault());
-        document.body.addEventListener('drop', (e) => { e.preventDefault(); if (draggedLabelId && draggedTaskId) { fetch(`/api/remove_label_from_task/${draggedTaskId}/${draggedLabelId}`, { method: 'POST' }).then(res => res.json()).then(data => { if(data.success) window.location.reload(); }); } draggedLabelId = null; draggedTaskId = null; });
+        function resetLabelDrag() { draggedLabelId = null; draggedTaskId = null; }
+        function dragLabelFromMenu(ev, labelId) { draggedLabelId = String(labelId); draggedTaskId = null; ev.dataTransfer.setData("text/plain", draggedLabelId); ev.dataTransfer.effectAllowed = "copy"; }
+        function dragLabelFromCard(ev, labelId, taskId) { ev.stopPropagation(); draggedLabelId = String(labelId); draggedTaskId = String(taskId); ev.dataTransfer.setData("text/plain", draggedLabelId); ev.dataTransfer.effectAllowed = "move"; }
+        async function dropLabelOnTask(ev, taskId) {
+            ev.preventDefault(); ev.stopPropagation();
+            const labelId = draggedLabelId || ev.dataTransfer.getData("text/plain");
+            const sourceTaskId = draggedTaskId;
+            resetLabelDrag();
+            if (!labelId || (sourceTaskId && sourceTaskId === String(taskId))) return;
+            try {
+                const added = await fetch(`/api/add_label_to_task/${taskId}/${labelId}`, { method: 'POST' }).then(res => res.json());
+                if (!added.success) return;
+                if (sourceTaskId) {
+                    const removed = await fetch(`/api/remove_label_from_task/${sourceTaskId}/${labelId}`, { method: 'POST' }).then(res => res.json());
+                    if (!removed.success) return;
+                }
+                window.location.reload();
+            } catch (error) { console.error('Не удалось перенести тег:', error); }
+        }
+        document.body.addEventListener('dragover', (event) => {
+            if (draggedTaskId) event.preventDefault();
+        });
+        document.body.addEventListener('drop', (event) => {
+            if (draggedTaskId) {
+                const sourceTaskId = draggedTaskId;
+                const labelId = draggedLabelId;
+                fetch(`/api/remove_label_from_task/${sourceTaskId}/${labelId}`, { method: 'POST' })
+                    .then(response => response.json())
+                    .then(data => { if (data.success) window.location.reload(); })
+                    .catch(error => console.error('Не удалось удалить тег из задачи:', error));
+            }
+            resetLabelDrag();
+        });
+        document.addEventListener('dragend', resetLabelDrag);
 
         // --- 4. ЧАСЫ, ТЕМА, ТАЙМЕРЫ ---
         function updateClock() { document.getElementById('clock-time').textContent = new Date().toLocaleTimeString('ru-RU'); }

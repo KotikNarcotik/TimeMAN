@@ -54,6 +54,10 @@ def init_db():
     except sqlite3.OperationalError: pass
     try: conn.execute("ALTER TABLE notifications ADD COLUMN remind_at TEXT DEFAULT NULL")
     except sqlite3.OperationalError: pass
+    try: conn.execute("ALTER TABLE notifications ADD COLUMN telegram_reminder INTEGER DEFAULT 0")
+    except sqlite3.OperationalError: pass
+    try: conn.execute("ALTER TABLE notifications ADD COLUMN telegram_sent INTEGER DEFAULT 0")
+    except sqlite3.OperationalError: pass
 
     # ДЛЯ БОТА
     try: conn.execute("ALTER TABLE users ADD COLUMN telegram_id INTEGER DEFAULT NULL")

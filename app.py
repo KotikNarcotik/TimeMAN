@@ -7,10 +7,14 @@ import os
 import re
 import string
 import secrets
+import hmac
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('SECRET_KEY', 'super_secret_key_123')
 app.config['ADMIN_USERNAME'] = os.environ.get('ADMIN_USERNAME', '').strip()
+app.config['APP_TIMEZONE'] = os.environ.get('APP_TIMEZONE', 'Europe/Moscow')
+app.config['BOT_API_SECRET'] = os.environ.get('BOT_API_SECRET', os.environ.get('BOT_TOKEN', '')).strip()
 
 ALLOWED_STATUSES = {'todo', 'in_progress', 'review', 'done'}
 DESCRIPTION_TAGS = {
@@ -56,6 +60,34 @@ def parse_time_to_minutes(value, unit):
     if unit == 'hour': return value * 60
     if unit == 'day': return value * 1440
     return value
+
+def app_now():
+    """Return the app's local wall clock as a naive datetime for SQLite fields."""
+    return datetime.datetime.now(app_timezone()).replace(tzinfo=None)
+
+def app_timezone():
+    try:
+        return ZoneInfo(app.config['APP_TIMEZONE'])
+    except ZoneInfoNotFoundError:
+        # Windows Python often has no bundled IANA database. Moscow currently uses UTC+3.
+        if app.config['APP_TIMEZONE'] == 'Europe/Moscow':
+            return datetime.timezone(datetime.timedelta(hours=3), 'MSK')
+        raise
+
+def parse_app_datetime(value):
+    parsed = datetime.datetime.fromisoformat(value)
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(app_timezone()).replace(tzinfo=None)
+    return parsed
+
+def bot_api_allowed():
+    configured_secret = app.config['BOT_API_SECRET']
+    if not configured_secret:
+        return False, (jsonify({"success": False, "error": "Telegram reminder delivery is not configured"}), 503)
+    supplied_secret = request.headers.get('X-Bot-Secret', '')
+    if not hmac.compare_digest(configured_secret, supplied_secret):
+        return False, (jsonify({"success": False, "error": "Unauthorized"}), 401)
+    return True, None
 
 @app.route("/register", methods=['GET', 'POST'])
 def register():
@@ -227,7 +259,7 @@ def bot_add_task():
 def api_notifications():
     if 'user_id' not in session: return jsonify([])
     conn = db.get_db_connection()
-    now = datetime.datetime.now().isoformat(timespec='minutes')
+    now = app_now().isoformat(timespec='minutes')
     notifs = conn.execute('SELECT * FROM notifications WHERE user_id = ? AND (remind_at IS NULL OR remind_at <= ?) ORDER BY id DESC LIMIT 20', (session['user_id'], now)).fetchall()
     conn.close()
     return jsonify([dict(ix) for ix in notifs])
@@ -243,15 +275,84 @@ def mark_notifications_read():
 @app.route("/api/add_reminder", methods=['POST'])
 def api_add_reminder():
     if 'user_id' not in session: return jsonify({"error": "Unauthorized"}), 401
-    data = request.get_json()
-    text = data.get('text')
-    remind_time = data.get('time')
-    if not text or not remind_time: return jsonify({"success": False})
+    data = request.get_json(silent=True) or {}
+    text = data.get('text', '').strip() if isinstance(data.get('text'), str) else ''
+    remind_time = data.get('time', '')
+    if not text or not remind_time:
+        return jsonify({"success": False, "error": "Укажи текст и время напоминания"}), 400
+    try:
+        remind_at = parse_app_datetime(remind_time)
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "error": "Некорректная дата и время"}), 400
+    if remind_at <= app_now():
+        return jsonify({"success": False, "error": "Время напоминания должно быть в будущем"}), 400
+    if len(text) > 500:
+        return jsonify({"success": False, "error": "Текст должен быть не длиннее 500 символов"}), 400
     conn = db.get_db_connection()
     conn.execute('INSERT INTO notifications (user_id, message, created_at, remind_at) VALUES (?, ?, ?, ?)', 
-                 (session['user_id'], text, datetime.datetime.now().isoformat(), remind_time))
+                 (session['user_id'], text, app_now().isoformat(timespec='minutes'), remind_at.isoformat(timespec='minutes')))
     conn.commit(); conn.close()
     return jsonify({"success": True})
+
+@app.route("/api/bot/add_reminder", methods=['POST'])
+def bot_add_reminder():
+    data = request.get_json(silent=True) or {}
+    tg_id = data.get('tg_id')
+    text = data.get('text', '').strip() if isinstance(data.get('text'), str) else ''
+    remind_value = data.get('time')
+    if not tg_id or not text or not remind_value:
+        return jsonify({"success": False, "error": "Укажи текст и время напоминания"}), 400
+    if len(text) > 500:
+        return jsonify({"success": False, "error": "Текст должен быть не длиннее 500 символов"}), 400
+    try:
+        remind_at = parse_app_datetime(remind_value)
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "error": "Некорректная дата и время"}), 400
+    if remind_at <= app_now():
+        return jsonify({"success": False, "error": "Время напоминания должно быть в будущем"}), 400
+    conn = db.get_db_connection()
+    user = conn.execute('SELECT id FROM users WHERE telegram_id = ?', (tg_id,)).fetchone()
+    if not user:
+        conn.close()
+        return jsonify({"success": False, "error": "Сначала привяжи Telegram к профилю сайта"}), 403
+    conn.execute('''INSERT INTO notifications
+                    (user_id, message, created_at, remind_at, telegram_reminder, telegram_sent)
+                    VALUES (?, ?, ?, ?, 1, 0)''',
+                 (user['id'], text, app_now().isoformat(timespec='minutes'), remind_at.isoformat(timespec='minutes')))
+    conn.commit(); conn.close()
+    return jsonify({"success": True, "remind_at": remind_at.isoformat(timespec='minutes')})
+
+@app.route("/api/bot/due_reminders", methods=['POST'])
+def bot_due_reminders():
+    allowed, error = bot_api_allowed()
+    if not allowed:
+        return error
+    conn = db.get_db_connection()
+    due = conn.execute('''SELECT n.id, n.message, n.remind_at, u.telegram_id
+                          FROM notifications n JOIN users u ON u.id = n.user_id
+                          WHERE n.telegram_reminder = 1 AND n.telegram_sent = 0
+                            AND n.remind_at <= ? AND u.telegram_id IS NOT NULL
+                          ORDER BY n.remind_at LIMIT 50''',
+                       (app_now().isoformat(timespec='minutes'),)).fetchall()
+    conn.close()
+    return jsonify([dict(row) for row in due])
+
+@app.route("/api/bot/mark_reminder_sent", methods=['POST'])
+def bot_mark_reminder_sent():
+    allowed, error = bot_api_allowed()
+    if not allowed:
+        return error
+    data = request.get_json(silent=True) or {}
+    tg_id, reminder_id = data.get('tg_id'), data.get('reminder_id')
+    if not tg_id or not reminder_id:
+        return jsonify({"success": False, "error": "Missing data"}), 400
+    conn = db.get_db_connection()
+    cur = conn.execute('''UPDATE notifications SET telegram_sent = 1
+                          WHERE id = ? AND telegram_reminder = 1 AND user_id =
+                            (SELECT id FROM users WHERE telegram_id = ?)''',
+                       (reminder_id, tg_id))
+    conn.commit(); conn.close()
+    return jsonify({"success": cur.rowcount > 0})
 
 @app.route("/api/search_tasks")
 def api_search_tasks():

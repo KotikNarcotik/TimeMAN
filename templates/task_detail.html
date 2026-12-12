@@ -35,8 +35,11 @@
 
         .tags-container { display: flex; flex-wrap: wrap; gap: 8px; }
         .tag-checkbox { display: none; }
-        .tag-label { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); border-color: color-mix(in srgb, var(--label-color) 45%, transparent); background: color-mix(in srgb, var(--label-color) 12%, var(--bg-color)); color: color-mix(in srgb, var(--label-color) 76%, var(--text-color)); cursor: pointer; font-size: 12px; font-weight: 700; opacity: 0.65; transition: 0.2s; }
-        .tag-checkbox:checked + .tag-label { opacity: 1; box-shadow: 0 0 0 2px color-mix(in srgb, var(--label-color) 22%, transparent); }
+        .tag-label { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--label-color); background: var(--input-bg); color: var(--text-color); cursor: pointer; font-size: 12px; font-weight: 600; line-height: 1.2; opacity: 0.72; transition: 0.18s; }
+        .tag-label::before { content: ""; display: inline-block; width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: var(--label-color); }
+        @supports (color: color-mix(in srgb, red, white)) { .tag-label { border-color: color-mix(in srgb, var(--label-color) 38%, var(--border-color)); background: color-mix(in srgb, var(--label-color) 9%, var(--bg-color)); } }
+        .tag-checkbox:checked + .tag-label { opacity: 1; }
+        @supports (color: color-mix(in srgb, red, white)) { .tag-checkbox:checked + .tag-label { box-shadow: 0 0 0 2px color-mix(in srgb, var(--label-color) 22%, transparent); } }
         
         .property-group { margin-bottom: 18px; }
         .time-tracking-panel { background: var(--input-bg); padding: 14px; border-radius: 12px; border: 1px solid var(--border-color); margin-bottom: 18px; }
@@ -44,13 +47,22 @@
         .time-tracking-total { color: var(--accent); font-size: 15px; font-weight: 800; font-family: monospace; text-align: right; }
         .time-tracking-actions { display: flex; gap: 7px; }
         .time-tracking-actions a { flex: 1; text-align: center; text-decoration: none; padding: 8px; border-radius: 8px; font-weight: 600; font-size: 13px; }
-        .manual-time-row { display: grid; grid-template-columns: minmax(0, 1fr) 78px 38px; gap: 6px; margin-top: 8px; }
-        .manual-time-row input { min-width: 0; box-sizing: border-box; }
+        .manual-time-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px 38px; gap: 6px; margin-top: 8px; width: 100%; }
+        .manual-time-row input { min-width: 0; width: 100%; box-sizing: border-box; }
+        .manual-time-row .custom-select { min-width: 0; width: 100%; }
+        .manual-time-row .custom-select-trigger { min-width: 0; width: 100%; box-sizing: border-box; white-space: nowrap; }
+        .manual-time-row .btn-secondary { min-width: 38px; width: 38px; box-sizing: border-box; }
         .property-label { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; display: block; }
+        .estimate-time-row { display: grid; grid-template-columns: minmax(0, 1fr) 90px; gap: 8px; width: 100%; }
+        .estimate-time-row input { min-width: 0; width: 100%; box-sizing: border-box; }
+        .estimate-time-row .custom-select { width: 100% !important; min-width: 0; }
+        .estimate-time-row .custom-select-trigger { min-width: 0; width: 100%; box-sizing: border-box; white-space: nowrap; }
         
         .dot-red { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
         .dot-yellow { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
         .dot-green { width: 8px; height: 8px; border-radius: 50%; background: #10b981; }
+        @media (max-width: 900px) { .task-layout { grid-template-columns: minmax(0, 1fr); } }
+        @media (max-width: 420px) { .manual-time-row { grid-template-columns: minmax(0, 1fr) 64px 38px; gap: 5px; } }
     </style>
 </head>
 <body class="app-body" style="display: block; padding: 30px; background: var(--bg-color); overflow: auto;">
@@ -177,8 +189,8 @@
 
                     <div class="property-group">
                         <label class="property-label">Оценка времени</label>
-                        <div style="display: flex; gap: 8px;">
-                            <input type="number" name="estimate" value="{{ task['estimated_min'] }}" style="flex: 1; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-size: 14px; outline: none; box-sizing: border-box;">
+                        <div class="estimate-time-row">
+                            <input type="number" name="estimate" value="{{ task['estimated_min'] }}" min="0" style="padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-size: 14px; outline: none;">
                             
                             <div class="custom-select" id="select-timeunit" style="width: 90px;">
                                 <div class="custom-select-trigger">
