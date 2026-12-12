@@ -1,7 +1,6 @@
 import sqlite3
 
 def get_db_connection():
-    # Добавили timeout=15, чтобы база ждала завершения предыдущего запроса, а не падала с ошибкой
     conn = sqlite3.connect('tracker.db', timeout=15)
     conn.row_factory = sqlite3.Row 
     return conn
@@ -23,5 +22,38 @@ def init_db():
     conn.execute('CREATE TABLE IF NOT EXISTS sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, task_id INTEGER NOT NULL, started_at TEXT NOT NULL, ended_at TEXT, FOREIGN KEY(task_id) REFERENCES tasks(id))')
     conn.execute('CREATE TABLE IF NOT EXISTS labels (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL, color TEXT DEFAULT "#e5e7eb", FOREIGN KEY(user_id) REFERENCES users(id))')
     conn.execute('CREATE TABLE IF NOT EXISTS task_labels (task_id INTEGER NOT NULL, label_id INTEGER NOT NULL, PRIMARY KEY (task_id, label_id), FOREIGN KEY(task_id) REFERENCES tasks(id), FOREIGN KEY(label_id) REFERENCES labels(id))')
+    
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS notifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            message TEXT NOT NULL,
+            is_read INTEGER DEFAULT 0,
+            created_at TEXT NOT NULL,
+            remind_at TEXT DEFAULT NULL, 
+            FOREIGN KEY(user_id) REFERENCES users(id)
+        )
+    ''')
+    
+    # БЕЗОПАСНАЯ МИГРАЦИЯ
+    try: conn.execute("ALTER TABLE users ADD COLUMN default_view TEXT DEFAULT 'board'")
+    except sqlite3.OperationalError: pass
+    try: conn.execute("ALTER TABLE users ADD COLUMN sound_enabled INTEGER DEFAULT 1")
+    except sqlite3.OperationalError: pass
+    try: conn.execute("ALTER TABLE users ADD COLUMN sound_volume INTEGER DEFAULT 50")
+    except sqlite3.OperationalError: pass
+    try: conn.execute("ALTER TABLE users ADD COLUMN deadline_notify_hours INTEGER DEFAULT 1")
+    except sqlite3.OperationalError: pass
+    try: conn.execute("ALTER TABLE users ADD COLUMN auto_theme INTEGER DEFAULT 0")
+    except sqlite3.OperationalError: pass
+    try: conn.execute("ALTER TABLE notifications ADD COLUMN remind_at TEXT DEFAULT NULL")
+    except sqlite3.OperationalError: pass
+
+    # ДЛЯ БОТА
+    try: conn.execute("ALTER TABLE users ADD COLUMN telegram_id INTEGER DEFAULT NULL")
+    except sqlite3.OperationalError: pass
+    try: conn.execute("ALTER TABLE users ADD COLUMN tg_link_code TEXT DEFAULT NULL")
+    except sqlite3.OperationalError: pass
+
     conn.commit()
     conn.close()

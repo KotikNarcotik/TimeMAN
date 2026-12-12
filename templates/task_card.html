@@ -3,13 +3,15 @@
     
     <div style="display: flex; justify-content: space-between; align-items: flex-start;">
         <a href="/task/{{ task['id'] }}" class="card-title">{{ task['title'] }}</a>
-        <a href="/delete/{{ task['id'] }}" class="btn-icon text-muted" onclick="return confirm('В корзину?');" style="font-size: 14px;"><i class="ph ph-trash"></i></a>
+        <a href="/delete/{{ task['id'] }}" class="btn-icon text-muted" onclick="return confirm('В корзину?');" style="font-size: 14px; margin-left: 8px;"><i class="ph ph-trash"></i></a>
     </div>
     
-    <div style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 5px;">
+    <!-- Блок с тегами -->
+    {% if task['labels'] %}
+    <div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px;">
         {% for lbl in task['labels'] %}
-            <!-- Добавили onmousedown для блокировки SortableJS -->
-            <span class="label-tag" style="background: {{ lbl['color'] }}15; color: {{ lbl['color'] }}; border: 1px solid {{ lbl['color'] }}40; cursor: grab;"
+            <span class="label-tag" 
+                  style="background: {{ lbl['color'] }}15; color: {{ lbl['color'] }}; border: 1px solid {{ lbl['color'] }}40; cursor: grab; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;"
                   draggable="true" 
                   onmousedown="event.stopPropagation()"
                   ondragstart="dragLabelFromCard(event, {{ lbl['id'] }}, {{ task['id'] }})">
@@ -17,27 +19,29 @@
             </span>
         {% endfor %}
     </div>
+    {% endif %}
 
-    <div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center;">
-        <span class="priority-indicator priority-{{ task['priority'] }}">
-            <span class="priority-dot"></span> {{ task['priority'] }}
+    <!-- Блок с приоритетом и дедлайном -->
+    <div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+        <span class="priority-indicator priority-{{ task['priority'] }}" style="padding: 3px 8px; font-size: 11px;">
+            <span class="priority-dot" style="width: 6px; height: 6px;"></span> {{ task['priority'] }}
         </span>
         {% if task['due_date'] %}
-            <span class="badge {% if task['is_overdue'] %}overdue{% else %}due-date{% endif %}"><i class="ph ph-calendar"></i> {{ task['due_date'] }}</span>
+            <span class="badge {% if task['is_overdue'] %}overdue{% else %}due-date{% endif %}" style="padding: 3px 8px; font-size: 11px;"><i class="ph ph-calendar"></i> {{ task['due_date'] }}</span>
         {% endif %}
     </div>
 
     {% if task['progress'] is not none %}
-    <div class="progress-container" title="{{ task['progress'] }}%">
+    <div class="progress-container" title="{{ task['progress'] }}%" style="margin-top: 12px;">
         <div class="progress-bar" style="width: {{ task['progress'] }}%;"></div>
     </div>
     {% endif %}
 
-    <div class="card-footer">
-        <div style="font-size: 13px; color: var(--text-muted); font-weight: 500; font-family: monospace;">
+    <div class="card-footer" style="margin-top: 12px; padding-top: 10px;">
+        <div style="font-size: 12px; color: var(--text-muted); font-weight: 500; font-family: monospace;">
             <b class="timer-display" data-seconds="{{ task['total_seconds'] }}" data-active="{{ 1 if task['is_active'] else 0 }}"><i class="ph ph-timer"></i> 0м 0с</b>
         </div>
-        <div style="display: flex; gap: 5px; align-items: center;">
+        <div style="display: flex; gap: 8px; align-items: center;">
             {% if task['is_active'] %}
                 <a href="/stop" class="btn-icon text-red" title="Остановить"><i class="ph ph-stop-circle"></i></a>
             {% else %}

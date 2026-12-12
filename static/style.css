@@ -44,6 +44,7 @@ body.app-body { font-family: 'Inter', -apple-system, sans-serif; background-colo
 
 .glass-panel { background: var(--glass-bg); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); transition: background 0.3s, border-color 0.3s, box-shadow 0.3s; }
 
+/* САЙДБАР */
 .sidebar { width: 260px; border-right: 1px solid var(--border-color); display: flex; flex-direction: column; transition: width 0.3s ease; flex-shrink: 0; z-index: 10; }
 .sidebar-header { padding: 24px 20px; display: flex; justify-content: space-between; align-items: center; }
 .sidebar-header h2 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.5px; background: linear-gradient(90deg, var(--accent), #0ea5e9); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
@@ -62,6 +63,7 @@ body.app-body { font-family: 'Inter', -apple-system, sans-serif; background-colo
 .sidebar-footer a { color: var(--text-muted); text-decoration: none; font-size: 20px; transition: 0.2s; }
 .sidebar-footer a:hover { color: #ef4444; }
 
+/* Свернутый сайдбар */
 .sidebar-collapsed .sidebar { width: 70px; }
 .sidebar-collapsed .nav-text, .sidebar-collapsed .projects-title, .sidebar-collapsed .projects-header, .sidebar-collapsed .sidebar-form, .sidebar-collapsed .labels-list { display: none; }
 .sidebar-collapsed .project-item { justify-content: center; padding: 10px 0; }
@@ -72,21 +74,67 @@ body.app-body { font-family: 'Inter', -apple-system, sans-serif; background-colo
 .sidebar-collapsed .sidebar-header h2 { display: none; }
 .sidebar-collapsed .sidebar-footer { flex-direction: column; gap: 10px; padding: 15px 0; }
 
+/* Формы в сайдбаре */
 .sidebar-form { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .sidebar-form input[type="text"] { width: 100%; padding: 8px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-size: 12px; outline: none; transition: 0.2s; }
 .sidebar-form input[type="text"]:focus { border-color: var(--accent); }
 .sidebar-form-row { display: flex; gap: 8px; align-items: center; }
-.sidebar-form-row input[type="color"] { -webkit-appearance: none; -moz-appearance: none; appearance: none; width: 32px; height: 32px; padding: 0; border: none; border-radius: 50%; cursor: pointer; background: transparent; overflow: hidden; box-shadow: 0 0 0 2px var(--border-color); transition: 0.2s; }
-.sidebar-form-row input[type="color"]:hover { box-shadow: 0 0 0 2px var(--accent); }
-.sidebar-form-row input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
-.sidebar-form-row input[type="color"]::-webkit-color-swatch { border: none; border-radius: 50%; }
 .btn-small { padding: 6px 10px; font-size: 12px; flex: 1; border-radius: 8px; }
 
-.labels-list { padding: 0 10px; display: flex; flex-wrap: wrap; gap: 5px; }
-.label-tag { display: inline-flex; align-items: center; justify-content: center; padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; text-decoration: none; transition: 0.2s; cursor: pointer; line-height: 1; }
-.label-tag:hover { filter: brightness(0.9); transform: translateY(-1px); }
-.dark-theme .label-tag:hover { filter: brightness(1.2); }
+/* ===== ТЕГИ (ИСПРАВЛЕННЫЙ ДИЗАЙН) ===== */
+.labels-list { 
+    display: flex; 
+    flex-wrap: wrap; 
+    gap: 6px; 
+    padding: 0 10px; 
+    margin-top: 10px; 
+}
+.label-wrapper { 
+    display: inline-flex; 
+    align-items: center; 
+    gap: 4px; 
+    background: transparent; 
+}
+.label-wrapper .label-tag { 
+    margin: 0; 
+    display: flex; 
+    align-items: center; 
+    padding: 4px 8px; 
+    border-radius: 8px; 
+    font-size: 12px; 
+    font-weight: 600; 
+    text-decoration: none; 
+    transition: 0.2s; 
+    cursor: grab; 
+    line-height: 1; 
+}
+.label-wrapper .label-tag:hover { 
+    filter: brightness(0.9); 
+    transform: translateY(-1px); 
+}
+.dark-theme .label-wrapper .label-tag:hover { 
+    filter: brightness(1.2); 
+}
+.delete-label-btn {
+    font-size: 14px;
+    opacity: 0.4;
+    cursor: pointer;
+    color: #ef4444;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    transition: 0.2s;
+}
+.delete-label-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.15);
+}
 
+/* ОСНОВНОЙ КОНТЕНТ */
 .main-content { flex: 1; display: flex; flex-direction: column; overflow-y: auto; position: relative; }
 .top-bar { padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; border-bottom: 1px solid var(--border-color); }
 .page-title { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px; }
@@ -105,6 +153,7 @@ body.app-body { font-family: 'Inter', -apple-system, sans-serif; background-colo
 .theme-btn { background: var(--input-bg); border: 1px solid var(--border-color); color: var(--text-color); font-size: 18px; cursor: pointer; padding: 8px; border-radius: 10px; transition: 0.2s; }
 .theme-btn:hover { color: var(--accent); border-color: var(--accent); }
 
+/* Дашборд */
 .dashboard-row { display: flex; gap: 15px; padding: 20px 30px 0; }
 .dash-card { flex: 1; display: flex; align-items: center; gap: 15px; padding: 15px 20px; border-radius: 14px; transition: 0.2s; }
 .dash-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 8px 25px rgba(59, 130, 246, 0.15); }
@@ -113,6 +162,7 @@ body.app-body { font-family: 'Inter', -apple-system, sans-serif; background-colo
 .dash-val { font-size: 24px; font-weight: 800; line-height: 1.1; color: var(--text-color); }
 .dash-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); font-weight: 700; }
 
+/* Форма добавления */
 .add-task-container { padding: 20px 30px 0; }
 .inline-form { display: flex; gap: 10px; padding: 10px; border-radius: 14px; align-items: center; }
 .inline-form input[type="text"], .inline-form input[type="date"] { 
@@ -123,6 +173,7 @@ body.app-body { font-family: 'Inter', -apple-system, sans-serif; background-colo
 .inline-form input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); }
 .main-input { flex: 1; font-weight: 500; }
 
+/* Кнопки */
 .btn-primary, .btn-danger, .btn-secondary { border: none; padding: 10px 20px; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; transition: 0.2s; display: flex; align-items: center; gap: 8px; justify-content: center; }
 .btn-primary { background: var(--accent); color: white; box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3); }
 .btn-primary:hover { background: var(--accent-hover); box-shadow: 0 6px 20px rgba(59, 130, 246, 0.5); transform: translateY(-1px); }
@@ -131,6 +182,7 @@ body.app-body { font-family: 'Inter', -apple-system, sans-serif; background-colo
 .btn-danger { background: #ef4444; color: white; }
 .btn-danger:hover { background: #dc2626; box-shadow: 0 4px 15px rgba(239, 68, 68, 0.4); }
 
+/* Канбан */
 .kanban-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; padding: 20px 30px; flex: 1; overflow-y: auto; }
 .kanban-column { display: flex; flex-direction: column; min-width: 0; }
 .column-title { font-size: 12px; font-weight: 800; color: var(--text-muted); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; gap: 8px; }
@@ -157,7 +209,7 @@ body.app-body { font-family: 'Inter', -apple-system, sans-serif; background-colo
 .dark-theme .priority-Обычный { color: #f59e0b; }
 .dark-theme .priority-Низкий { color: #10b981; }
 
-/* ОБНОВЛЕННАЯ ТАБЛИЦА (без внешних границ, чтобы не было двойной рамки) */
+/* Таблица (Список) */
 .data-table { width: 100%; border-collapse: separate; border-spacing: 0; background: transparent; }
 .data-table th, .data-table td { padding: 15px; text-align: left; border-bottom: 1px solid var(--border-color); font-size: 14px; }
 .data-table th { background: var(--item-bg); color: var(--text-muted); font-weight: 700; text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; border-top: none; }
@@ -168,6 +220,7 @@ body.app-body { font-family: 'Inter', -apple-system, sans-serif; background-colo
 .row-done { opacity: 0.5; }
 .row-done .task-link { text-decoration: line-through; }
 
+/* Бейджи */
 .status-badge { padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; }
 .status-todo { background: rgba(100, 116, 139, 0.15); color: #475569; }
 .status-in_progress { background: rgba(245, 158, 11, 0.15); color: #b45309; }
@@ -185,6 +238,7 @@ body.app-body { font-family: 'Inter', -apple-system, sans-serif; background-colo
 .text-red { color: #ef4444; }
 .text-green { color: #10b981; }
 
+/* Прогресс-бар */
 .progress-container { width: 100%; height: 4px; background: var(--border-color); border-radius: 2px; margin-top: 10px; overflow: hidden; }
 .progress-bar { height: 100%; background: var(--accent); border-radius: 2px; box-shadow: 0 0 8px rgba(59, 130, 246, 0.5); transition: width 0.3s ease; }
 
@@ -197,39 +251,99 @@ body.app-body { font-family: 'Inter', -apple-system, sans-serif; background-colo
 .subtask-item.done { text-decoration: line-through; opacity: 0.5; }
 .bulk-panel { display: none; margin-bottom: 15px; background: rgba(239, 68, 68, 0.1); padding: 12px 20px; border-radius: 10px; justify-content: space-between; align-items: center; border: 1px solid rgba(239, 68, 68, 0.3); }
 
+/* Скроллбар */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
 
-/* FullCalendar */
-.fc { --fc-border-color: var(--border-color); --fc-button-bg-color: var(--input-bg); --fc-button-border-color: var(--border-color); --fc-button-text-color: var(--text-color); --fc-button-hover-bg-color: var(--accent); --fc-button-hover-border-color: var(--accent); --fc-button-active-bg-color: var(--accent); --fc-button-active-border-color: var(--accent); --fc-page-bg-color: transparent; --fc-neutral-bg-color: var(--input-bg); --fc-list-event-hover-bg-color: var(--border-color); color: var(--text-color); }
-.fc-col-header-cell { padding: 10px 0; background: var(--item-bg); }
-.fc-col-header-cell-cushion { color: var(--text-muted); text-decoration: none; font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; }
-.fc-daygrid-day-number { color: var(--text-color); text-decoration: none; font-weight: 500; font-size: 13px; padding: 6px !important; }
-.fc-day-today { background: rgba(59, 130, 246, 0.05) !important; }
-.fc-day-today .fc-daygrid-day-number { color: var(--accent); font-weight: 800; }
-.fc-event { border-radius: 4px; padding: 2px 6px; font-size: 11px; font-weight: 600; border: none; cursor: pointer; }
-.fc-button { text-transform: capitalize; font-weight: 600; padding: 6px 12px; border-radius: 8px; transition: 0.2s; }
-.fc-toolbar-title { font-weight: 700; font-size: 18px !important; color: var(--text-color); }
+/* Календарь (FullCalendar) */
+.fc { --fc-border-color: var(--border-color); --fc-button-bg-color: var(--input-bg); --fc-button-border-color: var(--border-color); --fc-button-text-color: var(--text-color); --fc-button-hover-bg-color: var(--accent); --fc-button-hover-border-color: var(--accent); --fc-button-active-bg-color: var(--accent); --fc-button-active-border-color: var(--accent); --fc-page-bg-color: transparent; --fc-neutral-bg-color: var(--input-bg); --fc-list-event-hover-bg-color: var(--border-color); color: var(--text-color); font-family: inherit; }
+.fc-theme-standard .fc-scrollgrid { border: none; border-radius: 12px; overflow: hidden; }
+.fc-theme-standard td, .fc-theme-standard th { border-color: var(--border-color); }
+.fc-col-header-cell { background: var(--item-bg); padding: 12px 0; }
+.fc-col-header-cell-cushion { color: var(--text-muted); text-decoration: none; font-weight: 700; text-transform: uppercase; font-size: 12px; letter-spacing: 0.5px; }
+.fc-daygrid-day { background: transparent; transition: 0.2s; }
+.fc-daygrid-day:hover { background: var(--input-bg); }
+.fc-daygrid-day-number { color: var(--text-color); text-decoration: none; font-weight: 500; font-size: 14px; padding: 8px !important; }
+.fc-day-today { background: rgba(59, 130, 246, 0.08) !important; border: 1px solid rgba(59, 130, 246, 0.3) !important; }
+.fc-day-today .fc-daygrid-day-number { color: var(--accent); font-weight: 800; background: rgba(59, 130, 246, 0.1); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; margin: 4px; }
+.fc-event { border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; border: none; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin: 2px 4px !important; }
+.fc-button { text-transform: capitalize; font-weight: 600; padding: 8px 16px; border-radius: 8px; transition: 0.2s; box-shadow: none !important; }
+.fc-toolbar-title { font-weight: 800; font-size: 22px !important; color: var(--text-color); }
 
-/* Gantt */
+/* Гант */
 .gantt .bar-label { fill: var(--text-color) !important; font-weight: 600; }
 .gantt .bar-progress { fill: var(--accent) !important; }
 .gantt .grid-header, .gantt .grid-row { fill: transparent !important; stroke: var(--border-color) !important; }
 .gantt .tick { stroke: var(--border-color) !important; }
 .gantt text { fill: var(--text-muted) !important; }
 
-.clock-widget { position: fixed; bottom: 20px; right: 20px; padding: 10px 16px; border-radius: 12px; display: flex; align-items: center; gap: 8px; font-family: monospace; font-size: 16px; font-weight: 600; color: var(--text-color); z-index: 1000; }
+/* ВИДЖЕТ ЧАСОВ И КОЛОКОЛЬЧИКА */
+.bottom-right-widget { position: fixed; bottom: 20px; right: 20px; z-index: 9999; display: flex; align-items: flex-end; gap: 10px; }
+.clock-widget { padding: 10px 16px; border-radius: 12px; display: flex; align-items: center; gap: 8px; font-family: monospace; font-size: 16px; font-weight: 600; color: var(--text-color); background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); position: static !important; }
 .clock-widget i { font-size: 20px; color: var(--accent); }
+.bell-btn-widget { position: relative; padding: 10px; border-radius: 12px; background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 20px; color: var(--text-color); transition: 0.2s; }
+.bell-btn-widget:hover { color: var(--accent); }
 
+/* Выпадающее меню уведомлений */
+.notif-dropdown { position: absolute; bottom: calc(100% + 10px); right: 0; width: 320px; max-height: 400px; overflow-y: auto; background: #1e293b; border: 1px solid #334155; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); z-index: 10000; display: none; flex-direction: column; color: #f8fafc; }
+html:not(.dark-theme) .notif-dropdown { background: #ffffff; border: 1px solid #e2e8f0; color: #0f172a; }
+.notif-dropdown.active { display: flex !important; }
+.notif-header { padding: 15px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; font-weight: bold; }
+.notif-list { max-height: 250px; overflow-y: auto; }
+.notif-item { padding: 12px 15px; border-bottom: 1px solid var(--border-color); font-size: 13px; transition: 0.2s; }
+.notif-item:hover { background: var(--item-bg); }
+.notif-item.unread { background: rgba(59, 130, 246, 0.1); border-left: 3px solid var(--accent); }
+.notif-empty { padding: 20px; text-align: center; color: var(--text-muted); font-size: 13px; }
+.reminder-form { padding: 15px; border-top: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.1); }
+.reminder-form input { padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-size: 13px; outline: none; }
+.reminder-form button { padding: 8px; border-radius: 6px; background: var(--accent); color: white; border: none; font-weight: bold; cursor: pointer; }
+
+/* Toast-уведомления */
+.toast-container { position: fixed; bottom: 20px; left: 20px; z-index: 10000; display: flex; flex-direction: column; gap: 10px; }
+.toast { background: var(--container-bg); border-left: 4px solid var(--accent); border-radius: 8px; padding: 15px 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-color); animation: slideIn 0.3s ease-out; min-width: 250px; }
+@keyframes slideIn { from { transform: translateX(-100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+.toast.fade-out { animation: fadeOut 0.3s ease-in forwards; }
+@keyframes fadeOut { to { opacity: 0; transform: translateX(-100%); } }
+
+/* Бейдж на колокольчике */
+.bell-badge { position: absolute; top: -4px; right: -4px; background: #ef4444; color: white; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+
+/* Модальное окно настроек */
+.modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(5px); z-index: 10000; display: none; align-items: center; justify-content: center; }
+.modal-overlay.active { display: flex; }
+.modal-content { background: #1e293b; border: 1px solid #334155; border-radius: 16px; width: 100%; max-width: 450px; padding: 25px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); color: #f8fafc; }
+html:not(.dark-theme) .modal-content { background: #ffffff; border: 1px solid #e2e8f0; color: #0f172a; box-shadow: 0 10px 40px rgba(0,0,0,0.1); }
+.modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; }
+.modal-header h2 { margin: 0; font-size: 20px; }
+.modal-close { background: none; border: none; font-size: 24px; color: var(--text-muted); cursor: pointer; transition: 0.2s; }
+.modal-close:hover { color: #ef4444; }
+.settings-group { margin-bottom: 15px; }
+.settings-group label { display: block; font-size: 13px; color: var(--text-muted); margin-bottom: 5px; font-weight: 600; }
+.settings-group input[type="text"], .settings-group input[type="password"], .settings-group input[type="number"], .settings-group input[type="datetime-local"] { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-size: 14px; outline: none; box-sizing: border-box; }
+.settings-group input[type="range"] { width: 100%; cursor: pointer; }
+.settings-group input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; accent-color: var(--accent); }
+.settings-group .checkbox-label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; color: var(--text-color); }
+
+/* Глобальный поиск (Ctrl+K) */
+.search-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(5px); z-index: 20000; display: none; align-items: flex-start; justify-content: center; padding-top: 15vh; }
+.search-modal.active { display: flex; }
+.search-box { background: var(--dropdown-bg); border: 1px solid var(--glass-border); border-radius: 16px; width: 100%; max-width: 600px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); overflow: hidden; }
+.search-input-large { width: 100%; padding: 20px; font-size: 20px; background: transparent; border: none; border-bottom: 1px solid var(--border-color); color: var(--text-color); outline: none; }
+.search-results { max-height: 400px; overflow-y: auto; }
+.search-result-item { padding: 15px 20px; border-bottom: 1px solid var(--border-color); cursor: pointer; color: var(--text-color); text-decoration: none; display: block; font-size: 16px; }
+.search-result-item:hover { background: var(--item-bg); color: var(--accent); }
+
+/* Скрыть стрелки у input number */
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 input[type="number"] { -moz-appearance: textfield; }
 
-.dot-red { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
-.dot-yellow { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
-.dot-green { width: 8px; height: 8px; border-radius: 50%; background: #10b981; }
+/* Точки приоритета */
+.dot-red { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; display: inline-block; }
+.dot-yellow { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; display: inline-block; }
+.dot-green { width: 8px; height: 8px; border-radius: 50%; background: #10b981; display: inline-block; }
 
 /* ИСПРАВЛЕН Quill (Выпадающие меню) */
 .ql-snow .ql-picker-options {
@@ -247,231 +361,54 @@ input[type="number"] { -moz-appearance: textfield; }
 .dark-theme .ql-snow .ql-picker-label, .dark-theme .ql-snow .ql-picker-item {
     color: var(--text-color) !important;
 }
-
-/* ФИКС ТАБЛИЦЫ (чтобы меню не обрезалось, но углы остались круглыми) */
-.data-table { 
+/* Стили для Помодоро */
+.pomo-panel { 
+    position: fixed; 
+    bottom: 80px; 
+    right: 20px; 
+    width: 250px; 
+    background: #1e293b; 
+    border: 1px solid #334155; 
+    border-radius: 12px; 
+    padding: 20px; 
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5); 
+    z-index: 10001; 
+    display: none; 
+    flex-direction: column; 
+    align-items: center; 
+    color: white; 
+}
+html:not(.dark-theme) .pomo-panel { 
+    background: #ffffff; 
+    color: #0f172a; 
+    border-color: #e2e8f0; 
+}
+.pomo-panel.active { 
+    display: flex; 
+}
+.pomo-time { 
+    font-size: 40px; 
+    font-weight: 800; 
+    font-family: monospace; 
+    margin-bottom: 15px; 
+    color: #ef4444; 
+}
+.pomo-btn { 
     width: 100%; 
-    border-collapse: separate; 
-    border-spacing: 0; 
-    background: transparent; 
+    padding: 10px; 
+    border-radius: 8px; 
+    border: none; 
+    font-weight: bold; 
+    cursor: pointer; 
+    margin-top: 10px; 
+    background: #ef4444; 
+    color: white; 
 }
-.data-table thead th:first-child { border-top-left-radius: 12px; }
-.data-table thead th:last-child { border-top-right-radius: 12px; }
-.data-table tbody tr:last-child td:first-child { border-bottom-left-radius: 12px; }
-.data-table tbody tr:last-child td:last-child { border-bottom-right-radius: 12px; }
-/* Стили для удаления тега */
-.label-wrapper {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 5px;
-    margin-bottom: 4px;
-    width: 100%;
+.pomo-btn:hover { 
+    background: #dc2626; 
 }
-.label-wrapper .label-tag {
-    margin-left: 0;
-    flex: 1;
-    text-align: center;
-}
-.delete-label-btn {
-    opacity: 0.4;
-    transition: 0.2s;
-    cursor: pointer;
-    color: #ef4444;
-    text-decoration: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    border-radius: 4px;
-}
-.delete-label-btn:hover {
-    opacity: 1;
-    background: rgba(239, 68, 68, 0.1);
-}
-/* Фикс для тегов (чтобы не растягивались) */
-.labels-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 0 10px;
-    margin-top: 10px;
-}
-
-.label-wrapper {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    background: transparent;
-}
-
-.label-wrapper .label-tag {
-    margin: 0;
-    display: flex;
-    align-items: center;
-    padding: 4px 8px;
-}
-
-.delete-label-btn {
-    font-size: 14px;
-    opacity: 0.4;
-    cursor: pointer;
-    color: #ef4444;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    border-radius: 4px;
-    transition: 0.2s;
-}
-
-.delete-label-btn:hover {
-    opacity: 1;
-    background: rgba(239, 68, 68, 0.15);
-}
-/* Фикс для тегов (чтобы не растягивались) */
-.labels-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 0 10px;
-    margin-top: 10px;
-}
-
-.label-wrapper {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    background: transparent;
-}
-
-.label-wrapper .label-tag {
-    margin: 0;
-    display: flex;
-    align-items: center;
-    padding: 4px 8px;
-}
-
-.delete-label-btn {
-    font-size: 14px;
-    opacity: 0.4;
-    cursor: pointer;
-    color: #ef4444;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    border-radius: 4px;
-    transition: 0.2s;
-}
-
-.delete-label-btn:hover {
-    opacity: 1;
-    background: rgba(239, 68, 68, 0.15);
-}
-/* СТИЛИЗАЦИЯ КАЛЕНДАРЯ (FullCalendar) */
-.fc {
-    --fc-border-color: var(--border-color);
-    --fc-button-bg-color: var(--input-bg);
-    --fc-button-border-color: var(--border-color);
-    --fc-button-text-color: var(--text-color);
-    --fc-button-hover-bg-color: var(--accent);
-    --fc-button-hover-border-color: var(--accent);
-    --fc-button-active-bg-color: var(--accent);
-    --fc-button-active-border-color: var(--accent);
-    --fc-page-bg-color: transparent;
-    --fc-neutral-bg-color: var(--item-bg);
-    --fc-list-event-hover-bg-color: var(--border-color);
-    color: var(--text-color);
-    font-family: inherit;
-}
-
-.fc-theme-standard .fc-scrollgrid {
-    border: none;
-    border-radius: 12px;
-    overflow: hidden;
-}
-
-.fc-theme-standard td, .fc-theme-standard th {
-    border-color: var(--border-color);
-}
-
-/* Дни недели */
-.fc-col-header-cell {
-    background: var(--item-bg);
-    padding: 12px 0;
-}
-.fc-col-header-cell-cushion {
-    color: var(--text-muted);
-    text-decoration: none;
-    font-weight: 700;
-    text-transform: uppercase;
-    font-size: 12px;
-    letter-spacing: 0.5px;
-}
-
-/* Ячейки дней */
-.fc-daygrid-day {
-    background: transparent;
-    transition: 0.2s;
-}
-.fc-daygrid-day:hover {
-    background: var(--input-bg);
-}
-.fc-daygrid-day-number {
-    color: var(--text-color);
-    text-decoration: none;
-    font-weight: 500;
-    font-size: 14px;
-    padding: 8px !important;
-}
-
-/* Сегодняшний день */
-.fc-day-today {
-    background: rgba(59, 130, 246, 0.08) !important;
-    border: 1px solid rgba(59, 130, 246, 0.3) !important;
-}
-.fc-day-today .fc-daygrid-day-number {
-    color: var(--accent);
-    font-weight: 800;
-    background: rgba(59, 130, 246, 0.1);
-    border-radius: 50%;
-    width: 28px;
-    height: 28px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 4px;
-}
-
-/* События (задачи в календаре) */
-.fc-event {
-    border-radius: 6px;
-    padding: 4px 8px;
-    font-size: 12px;
-    font-weight: 600;
-    border: none;
-    cursor: pointer;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    margin: 2px 4px !important;
-}
-
-/* Кнопки навигации */
-.fc-button {
-    text-transform: capitalize;
-    font-weight: 600;
-    padding: 8px 16px;
-    border-radius: 8px;
-    transition: 0.2s;
-    box-shadow: none !important;
-}
-.fc-toolbar-title {
-    font-weight: 800;
-    font-size: 22px !important;
-    color: var(--text-color);
+.pomo-btn.reset { 
+    background: var(--input-bg); 
+    color: var(--text-color); 
+    border: 1px solid var(--border-color); 
 }

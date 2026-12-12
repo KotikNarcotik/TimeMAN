@@ -6,13 +6,10 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
     
-    <!-- ИКОНКИ CDN -->
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
-
     <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
     <script>if (localStorage.getItem('sidebar') === 'collapsed') document.documentElement.classList.add('sidebar-collapsed');</script>
     
-    <!-- БИБЛИОТЕКИ CDN -->
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
     {% if current_view == 'calendar' %}
         <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
@@ -20,89 +17,121 @@
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/frappe-gantt@0.6.1/dist/frappe-gantt.css">
         <script src="https://cdn.jsdelivr.net/npm/frappe-gantt@0.6.1/dist/frappe-gantt.min.js"></script>
     {% endif %}
-    
     <style>
+        /* ... все стили ... */
         .custom-select { position: relative; user-select: none; }
         .custom-select-trigger { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-size: 14px; cursor: pointer; transition: 0.2s; }
         .custom-select-trigger:hover { border-color: var(--accent); }
         .custom-select.open .custom-select-trigger { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); }
         .custom-select-options { position: absolute; top: calc(100% + 5px); left: 0; right: 0; background: var(--dropdown-bg); backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-border); border-radius: 10px; box-shadow: var(--glass-shadow); z-index: 9999; opacity: 0; visibility: hidden; transform: translateY(-10px); transition: 0.2s; max-height: 200px; overflow-y: auto; }
         .custom-select.open .custom-select-options { opacity: 1; visibility: visible; transform: translateY(0); }
-        
         .custom-select-option { padding: 10px 14px; font-size: 14px; color: var(--text-color); cursor: pointer; transition: 0.1s; display: flex; align-items: center; gap: 8px; }
         .custom-select-option:hover { background: var(--item-bg); }
         .custom-select-option.selected { color: var(--accent); font-weight: 600; background: rgba(59, 130, 246, 0.1); }
-        
         .dot-red { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; display: inline-block; }
         .dot-yellow { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; display: inline-block; }
         .dot-green { width: 8px; height: 8px; border-radius: 50%; background: #10b981; display: inline-block; }
-
-        /* Стили для выпадающей палитры */
-        .color-picker-options {
-            display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px; width: 140px; left: 0; right: auto;
-            bottom: calc(100% + 5px); top: auto;
-        }
-        .color-swatch {
-            width: 24px; height: 24px; border-radius: 50%; cursor: pointer;
-            border: 2px solid transparent; transition: 0.2s;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.2); margin: 0 auto;
-        }
+        
+        .color-picker-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px; width: 140px; left: 0; right: auto; bottom: calc(100% + 5px); top: auto; }
+        .color-swatch { width: 24px; height: 24px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.2); margin: 0 auto; }
         .color-swatch:hover { transform: scale(1.15); }
         .color-swatch.active { border-color: white; box-shadow: 0 0 0 2px var(--accent), 0 2px 5px rgba(0,0,0,0.3); }
-        
-        .color-trigger-circle {
-            width: 24px; height: 24px; border-radius: 50%; display: inline-block; cursor: pointer;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
-        }
-        
+        .color-trigger-circle { width: 24px; height: 24px; border-radius: 50%; display: inline-block; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
         .labels-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px; margin-top: 10px; }
         .label-wrapper { display: inline-flex; align-items: center; gap: 4px; }
         .label-wrapper .label-tag { margin: 0; padding: 4px 8px; }
-        .delete-label-btn {
-            font-size: 14px; opacity: 0.4; cursor: pointer; color: #ef4444; text-decoration: none;
-            display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; transition: 0.2s;
-        }
+        .delete-label-btn { font-size: 14px; opacity: 0.4; cursor: pointer; color: #ef4444; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; transition: 0.2s; }
         .delete-label-btn:hover { opacity: 1; background: rgba(239, 68, 68, 0.15); }
+        
+        /* МОДАЛЬНОЕ ОКНО */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(5px); z-index: 10000; display: none; align-items: center; justify-content: center; }
+        .modal-overlay.active { display: flex; }
+        .modal-content { background: #1e293b; border: 1px solid #334155; border-radius: 16px; width: 100%; max-width: 450px; padding: 25px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); color: #f8fafc; }
+        html:not(.dark-theme) .modal-content { background: #ffffff; border: 1px solid #e2e8f0; color: #0f172a; box-shadow: 0 10px 40px rgba(0,0,0,0.1); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; }
+        .modal-header h2 { margin: 0; font-size: 20px; }
+        .modal-close { background: none; border: none; font-size: 24px; color: var(--text-muted); cursor: pointer; transition: 0.2s; }
+        .modal-close:hover { color: #ef4444; }
+        .settings-group { margin-bottom: 15px; }
+        .settings-group label { display: block; font-size: 13px; color: var(--text-muted); margin-bottom: 5px; font-weight: 600; }
+        .settings-group input[type="text"], .settings-group input[type="password"], .settings-group input[type="number"], .settings-group input[type="datetime-local"] { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-size: 14px; outline: none; box-sizing: border-box; }
+        .settings-group input[type="range"] { width: 100%; cursor: pointer; }
+        .settings-group input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; accent-color: var(--accent); }
+        .settings-group .checkbox-label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; color: var(--text-color); }
+        
+        /* ВИДЖЕТ ЧАСОВ И КОЛОКОЛЬЧИКА */
+        .bottom-right-widget { position: fixed; bottom: 20px; right: 20px; z-index: 9999; display: flex; align-items: flex-end; gap: 10px; }
+        .clock-widget { padding: 10px 16px; border-radius: 12px; display: flex; align-items: center; gap: 8px; font-family: monospace; font-size: 16px; font-weight: 600; color: var(--text-color); background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); position: static !important; }
+        .clock-widget i { font-size: 20px; color: var(--accent); }
+        .bell-container { position: relative; }
+        .bell-btn-widget { position: relative; padding: 10px; border-radius: 12px; background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 20px; color: var(--text-color); transition: 0.2s; }
+        .bell-btn-widget:hover { color: var(--accent); }
+        .bell-badge { position: absolute; top: -4px; right: -4px; background: #ef4444; color: white; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+
+        /* Выпадающее меню уведомлений */
+        .notif-dropdown { position: absolute; bottom: calc(100% + 10px); right: 0; width: 320px; max-height: 400px; overflow-y: auto; background: #1e293b; border: 1px solid #334155; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); z-index: 10000; display: none; flex-direction: column; color: #f8fafc; }
+        html:not(.dark-theme) .notif-dropdown { background: #ffffff; border: 1px solid #e2e8f0; color: #0f172a; }
+        .notif-dropdown.active { display: flex !important; }
+        .notif-header { padding: 15px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; font-weight: bold; }
+        .notif-list { max-height: 250px; overflow-y: auto; }
+        .notif-item { padding: 12px 15px; border-bottom: 1px solid var(--border-color); font-size: 13px; transition: 0.2s; }
+        .notif-item:hover { background: var(--item-bg); }
+        .notif-item.unread { background: rgba(59, 130, 246, 0.1); border-left: 3px solid var(--accent); }
+        .notif-empty { padding: 20px; text-align: center; color: var(--text-muted); font-size: 13px; }
+        .reminder-form { padding: 15px; border-top: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.1); }
+        .reminder-form input { padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-size: 13px; outline: none; }
+        .reminder-form button { padding: 8px; border-radius: 6px; background: var(--accent); color: white; border: none; font-weight: bold; cursor: pointer; }
+
+        .toast-container { position: fixed; bottom: 20px; left: 20px; z-index: 10000; display: flex; flex-direction: column; gap: 10px; }
+        .toast { background: var(--container-bg); border-left: 4px solid var(--accent); border-radius: 8px; padding: 15px 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-color); animation: slideIn 0.3s ease-out; min-width: 250px; }
+        @keyframes slideIn { from { transform: translateX(-100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .toast.fade-out { animation: fadeOut 0.3s ease-in forwards; }
+        @keyframes fadeOut { to { opacity: 0; transform: translateX(-100%); } }
+
+        /* Глобальный поиск */
+        .search-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(5px); z-index: 20000; display: none; align-items: flex-start; justify-content: center; padding-top: 15vh; }
+        .search-modal.active { display: flex; }
+        .search-box { background: var(--dropdown-bg); border: 1px solid var(--glass-border); border-radius: 16px; width: 100%; max-width: 600px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); overflow: hidden; }
+        .search-input-large { width: 100%; padding: 20px; font-size: 20px; background: transparent; border: none; border-bottom: 1px solid var(--border-color); color: var(--text-color); outline: none; }
+        .search-results { max-height: 400px; overflow-y: auto; }
+        .search-result-item { padding: 15px 20px; border-bottom: 1px solid var(--border-color); cursor: pointer; color: var(--text-color); text-decoration: none; display: block; font-size: 16px; }
+        .search-result-item:hover { background: var(--item-bg); color: var(--accent); }
+
+        /* ПОМОДОРО */
+        .pomo-panel { position: fixed; bottom: 80px; right: 20px; width: 250px; background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); z-index: 10001; display: none; flex-direction: column; align-items: center; color: white; }
+        html:not(.dark-theme) .pomo-panel { background: #ffffff; color: #0f172a; border-color: #e2e8f0; }
+        .pomo-panel.active { display: flex; }
+        .pomo-time { font-size: 40px; font-weight: 800; font-family: monospace; margin-bottom: 15px; color: #ef4444; }
+        .pomo-btn { width: 100%; padding: 10px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; margin-top: 10px; background: #ef4444; color: white; }
+        .pomo-btn:hover { background: #dc2626; }
+        .pomo-btn.reset { background: var(--input-bg); color: var(--text-color); border: 1px solid var(--border-color); }
     </style>
 </head>
 <body class="app-body">
     <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
 
+    <!-- САЙДБАР (код без изменений) -->
     <aside class="sidebar glass-panel" id="sidebar">
-        <div class="sidebar-header">
-            <h2>TimeMAN</h2>
-            <button id="sidebar-toggle" class="btn-icon"><i class="ph ph-list"></i></button>
-        </div>
+        <div class="sidebar-header"><h2>TimeMAN</h2><button id="sidebar-toggle" class="btn-icon"><i class="ph ph-list"></i></button></div>
         <nav class="sidebar-nav">
-            <a href="/?view={{ current_view }}" class="nav-item {% if not current_project and not current_label %}active{% endif %}">
-                <i class="ph ph-squares-four"></i> <span class="nav-text">Все задачи</span>
-            </a>
+            <a href="/?view={{ current_view }}" class="nav-item {% if not current_project and not current_label %}active{% endif %}"><i class="ph ph-squares-four"></i> <span class="nav-text">Все задачи</span></a>
             <a href="/report" class="nav-item"><i class="ph ph-chart-pie-slice"></i> <span class="nav-text">Отчеты</span></a>
             <a href="/trash" class="nav-item"><i class="ph ph-trash"></i> <span class="nav-text">Корзина</span></a>
-            {% if session.get('is_admin') %}
-            <a href="/admin" class="nav-item"><i class="ph ph-crown"></i> <span class="nav-text">Админ</span></a>
-            {% endif %}
+            {% if session.get('is_admin') %}<a href="/admin" class="nav-item"><i class="ph ph-crown"></i> <span class="nav-text">Админ</span></a>{% endif %}
         </nav>
-        
         <div class="sidebar-projects">
             <div class="projects-header"><div class="projects-title">Проекты</div></div>
             {% for p in projects %}
                 <div style="display: flex; justify-content: space-between; align-items: center; padding-right: 5px;">
-                    <a href="/?project_id={{ p['id'] }}&view={{ current_view }}" class="project-item {% if current_project and current_project['id'] == p['id'] %}active{% endif %}" style="flex: 1;">
-                        <span class="dot" style="background: {{ p['color'] }}; box-shadow: 0 0 8px {{ p['color'] }};"></span> <span class="nav-text">{{ p['name'] }}</span>
-                    </a>
+                    <a href="/?project_id={{ p['id'] }}&view={{ current_view }}" class="project-item {% if current_project and current_project['id'] == p['id'] %}active{% endif %}" style="flex: 1;"><span class="dot" style="background: {{ p['color'] }}; box-shadow: 0 0 8px {{ p['color'] }};"></span> <span class="nav-text">{{ p['name'] }}</span></a>
                     <a href="/delete_project/{{ p['id'] }}" class="btn-icon" onclick="return confirm('Удалить проект?');" style="font-size: 14px; opacity: 0.5;"><i class="ph ph-x"></i></a>
                 </div>
             {% endfor %}
-            
             <form action="/add_project" method="POST" class="sidebar-form" style="background: var(--input-bg); padding: 10px; border-radius: 8px; margin-top: 10px;">
                 <input type="text" name="project_name" placeholder="+ Новый проект" required style="margin-bottom: 8px;">
-                
                 <div style="display: flex; gap: 8px; align-items: center;">
                     <div class="custom-select" id="project-color-select" style="width: 34px; flex-shrink: 0;">
-                        <div class="custom-select-trigger" style="padding: 0; width: 34px; height: 34px; border-radius: 50%; border: none; background: transparent; box-shadow: none; justify-content: center;">
-                            <span class="color-trigger-circle" id="project-color-preview" style="background: #3b82f6;"></span>
-                        </div>
+                        <div class="custom-select-trigger" style="padding: 0; width: 34px; height: 34px; border-radius: 50%; border: none; background: transparent; box-shadow: none; justify-content: center;"><span class="color-trigger-circle" id="project-color-preview" style="background: #3b82f6;"></span></div>
                         <div class="custom-select-options color-picker-options">
                             <div class="color-swatch active" style="background: #3b82f6;" data-color="#3b82f6"></div>
                             <div class="color-swatch" style="background: #ef4444;" data-color="#ef4444"></div>
@@ -119,18 +148,13 @@
                 </div>
             </form>
         </div>
-
         <div class="sidebar-projects" style="border-top: 1px solid var(--border-color); margin-top: 10px; padding-top: 10px;">
             <div class="projects-title">Теги</div>
-            
             <form action="/add_label" method="POST" class="sidebar-form" style="background: var(--input-bg); padding: 10px; border-radius: 8px;">
                 <input type="text" name="label_name" placeholder="+ Новый тег" required style="margin-bottom: 8px;">
-                
                 <div style="display: flex; gap: 8px; align-items: center;">
                     <div class="custom-select" id="label-color-select" style="width: 34px; flex-shrink: 0;">
-                        <div class="custom-select-trigger" style="padding: 0; width: 34px; height: 34px; border-radius: 50%; border: none; background: transparent; box-shadow: none; justify-content: center;">
-                            <span class="color-trigger-circle" id="label-color-preview" style="background: #ef4444;"></span>
-                        </div>
+                        <div class="custom-select-trigger" style="padding: 0; width: 34px; height: 34px; border-radius: 50%; border: none; background: transparent; box-shadow: none; justify-content: center;"><span class="color-trigger-circle" id="label-color-preview" style="background: #ef4444;"></span></div>
                         <div class="custom-select-options color-picker-options">
                             <div class="color-swatch active" style="background: #ef4444;" data-color="#ef4444"></div>
                             <div class="color-swatch" style="background: #f59e0b;" data-color="#f59e0b"></div>
@@ -146,40 +170,27 @@
                     <button type="submit" class="btn-primary btn-small" style="flex: 1; height: 34px;">Добавить</button>
                 </div>
             </form>
-
             <div class="labels-list">
                 {% for lbl in all_labels %}
                     <div class="label-wrapper">
-                        <a href="/?label_id={{ lbl['id'] }}&view={{ current_view }}" 
-                           class="label-tag {% if current_label and current_label['id'] == lbl['id'] %}active{% endif %}" 
-                           style="background: {{ lbl['color'] }}15; color: {{ lbl['color'] }}; border: 1px solid {{ lbl['color'] }}40; cursor: grab;"
-                           draggable="true" 
-                           ondragstart="dragLabelFromMenu(event, {{ lbl['id'] }})"
-                           data-label-id="{{ lbl['id'] }}">
-                            {{ lbl['name'] }}
-                        </a>
-                        <a href="/delete_label/{{ lbl['id'] }}" class="delete-label-btn" onclick="return confirm('Удалить тег?');" title="Удалить тег">
-                            <i class="ph ph-x"></i>
-                        </a>
+                        <a href="/?label_id={{ lbl['id'] }}&view={{ current_view }}" class="label-tag {% if current_label and current_label['id'] == lbl['id'] %}active{% endif %}" style="background: {{ lbl['color'] }}15; color: {{ lbl['color'] }}; border: 1px solid {{ lbl['color'] }}40; cursor: grab;" draggable="true" ondragstart="dragLabelFromMenu(event, {{ lbl['id'] }})" data-label-id="{{ lbl['id'] }}">{{ lbl['name'] }}</a>
+                        <a href="/delete_label/{{ lbl['id'] }}" class="delete-label-btn" onclick="return confirm('Удалить тег?');" title="Удалить тег"><i class="ph ph-x"></i></a>
                     </div>
                 {% endfor %}
             </div>
         </div>
-
         <div class="sidebar-footer">
             <div class="nav-text">Привет, <b>{{ session['username'] }}</b></div>
-            <a href="/logout"><i class="ph ph-sign-out"></i></a>
+            <div style="display: flex; gap: 10px; align-items: center;">
+                <button class="btn-icon" onclick="document.getElementById('settings-modal').classList.add('active')" title="Настройки"><i class="ph ph-gear"></i></button>
+                <a href="/logout" title="Выйти"><i class="ph ph-sign-out"></i></a>
+            </div>
         </div>
     </aside>
 
     <main class="main-content">
         <header class="top-bar glass-panel">
-            <h1 class="page-title">
-                {% if current_project %}{{ current_project['name'] }}
-                {% elif current_label %}Тег: {{ current_label['name'] }}
-                {% else %}Все задачи{% endif %}
-            </h1>
-            
+            <h1 class="page-title">{% if current_project %}{{ current_project['name'] }}{% elif current_label %}Тег: {{ current_label['name'] }}{% else %}Все задачи{% endif %}</h1>
             <div class="top-actions">
                 <form action="/" method="GET" class="search-form">
                     {% if current_project %}<input type="hidden" name="project_id" value="{{ current_project['id'] }}">{% endif %}
@@ -188,7 +199,6 @@
                     <input type="text" name="q" value="{{ search_query }}" placeholder="Поиск..." class="search-input">
                     <button type="submit" class="search-btn"><i class="ph ph-magnifying-glass"></i></button>
                 </form>
-
                 <div class="view-toggle">
                     <a href="/?project_id={{ current_project['id'] if current_project else '' }}&label_id={{ current_label['id'] if current_label else '' }}&view=board&q={{ search_query }}" class="view-btn {% if current_view == 'board' %}active{% endif %}"><i class="ph ph-kanban"></i></a>
                     <a href="/?project_id={{ current_project['id'] if current_project else '' }}&label_id={{ current_label['id'] if current_label else '' }}&view=list&q={{ search_query }}" class="view-btn {% if current_view == 'list' %}active{% endif %}"><i class="ph ph-list-bullets"></i></a>
@@ -200,22 +210,10 @@
         </header>
 
         <div class="dashboard-row">
-            <div class="dash-card glass-panel">
-                <div class="dash-icon" style="color: #3b82f6;"><i class="ph ph-list-dashes"></i></div>
-                <div><div class="dash-val">{{ stats.total }}</div><div class="dash-label">Всего</div></div>
-            </div>
-            <div class="dash-card glass-panel">
-                <div class="dash-icon" style="color: #f59e0b;"><i class="ph ph-lightning"></i></div>
-                <div><div class="dash-val">{{ stats.in_progress }}</div><div class="dash-label">В работе</div></div>
-            </div>
-            <div class="dash-card glass-panel">
-                <div class="dash-icon" style="color: #10b981;"><i class="ph ph-check-circle"></i></div>
-                <div><div class="dash-val">{{ stats.done }}</div><div class="dash-label">Готово</div></div>
-            </div>
-            <div class="dash-card glass-panel">
-                <div class="dash-icon" style="color: #ef4444;"><i class="ph ph-warning-circle"></i></div>
-                <div><div class="dash-val">{{ stats.overdue }}</div><div class="dash-label">Просрочено</div></div>
-            </div>
+            <div class="dash-card glass-panel"><div class="dash-icon" style="color: #3b82f6;"><i class="ph ph-list-dashes"></i></div><div><div class="dash-val">{{ stats.total }}</div><div class="dash-label">Всего</div></div></div>
+            <div class="dash-card glass-panel"><div class="dash-icon" style="color: #f59e0b;"><i class="ph ph-lightning"></i></div><div><div class="dash-val">{{ stats.in_progress }}</div><div class="dash-label">В работе</div></div></div>
+            <div class="dash-card glass-panel"><div class="dash-icon" style="color: #10b981;"><i class="ph ph-check-circle"></i></div><div><div class="dash-val">{{ stats.done }}</div><div class="dash-label">Готово</div></div></div>
+            <div class="dash-card glass-panel"><div class="dash-icon" style="color: #ef4444;"><i class="ph ph-warning-circle"></i></div><div><div class="dash-val">{{ stats.overdue }}</div><div class="dash-label">Просрочено</div></div></div>
         </div>
 
         <div class="add-task-container" style="position: relative; z-index: 100;">
@@ -224,12 +222,10 @@
                 <input type="text" name="title" placeholder="Что нужно сделать?" required class="main-input">
                 <input type="date" name="due_date">
                 
-                <!-- ИСПРАВЛЕННЫЙ СЕЛЕКТ ПРИОРИТЕТА -->
-                <div class="custom-select" id="main-select-priority">
+                <!-- ФИКС ШИРИНЫ ПРИОРИТЕТА -->
+                <div class="custom-select" id="main-select-priority" style="min-width: 140px;">
                     <div class="custom-select-trigger">
-                        <span class="custom-select-value">
-                            <span class="dot-yellow" id="priority-dot"></span> <span id="priority-text">Обычный</span>
-                        </span>
+                        <span class="custom-select-value"><span class="dot-yellow" id="priority-dot"></span> <span id="priority-text">Обычный</span></span>
                         <i class="ph ph-caret-down"></i>
                     </div>
                     <div class="custom-select-options">
@@ -261,12 +257,7 @@
                         {% for task in all_tasks %}
                         <tr class="{% if task['status'] == 'done' %}row-done{% endif %}">
                             <td><input type="checkbox" class="task-checkbox" value="{{ task['id'] }}"></td>
-                            <td>
-                                <div class="task-title-cell">
-                                    <a href="/task/{{ task['id'] }}" class="task-link">{{ task['title'] }}</a>
-                                    {% for lbl in task['labels'] %}<span class="label-tag" style="background: {{ lbl['color'] }}15; color: {{ lbl['color'] }}; border: 1px solid {{ lbl['color'] }}40;">{{ lbl['name'] }}</span>{% endfor %}
-                                </div>
-                            </td>
+                            <td><div class="task-title-cell"><a href="/task/{{ task['id'] }}" class="task-link">{{ task['title'] }}</a>{% for lbl in task['labels'] %}<span class="label-tag" style="background: {{ lbl['color'] }}15; color: {{ lbl['color'] }}; border: 1px solid {{ lbl['color'] }}40;">{{ lbl['name'] }}</span>{% endfor %}</div></td>
                             <td><span class="status-badge status-{{ task['status'] }}">{% if task['status'] == 'todo' %}В планах{% elif task['status'] == 'in_progress' %}В работе{% elif task['status'] == 'review' %}На проверке{% elif task['status'] == 'done' %}Готово{% endif %}</span></td>
                             <td class="{% if task['is_overdue'] %}text-red{% endif %}"><i class="ph ph-calendar"></i> {{ task['due_date'] or '—' }}</td>
                             <td><span class="priority-indicator priority-{{ task['priority'] }}"><span class="priority-dot"></span> {{ task['priority'] }}</span></td>
@@ -285,16 +276,144 @@
         {% endif %}
     </main>
 
-    <div class="clock-widget glass-panel" id="clock">
-        <i class="ph ph-clock"></i> <span id="clock-time">00:00:00</span>
+    <!-- НИЖНИЙ ПРАВЫЙ УГОЛ: ЧАСЫ, ПОМОДОРО И КОЛОКОЛЬЧИК -->
+    <div class="bottom-right-widget">
+        <div class="clock-widget" id="clock">
+            <i class="ph ph-clock"></i> <span id="clock-time">00:00:00</span>
+        </div>
+        
+        <button class="bell-btn-widget" id="pomo-btn" title="Помодоро" style="font-size: 20px;">🍅</button>
+        
+        <div class="bell-container">
+            <button class="bell-btn-widget" id="bell-btn" type="button">
+                <i class="ph ph-bell"></i>
+                <span id="notif-badge" class="bell-badge" style="display: none;">0</span>
+            </button>
+            
+            <div class="notif-dropdown" id="notif-dropdown">
+                <div class="notif-header">
+                    <span>Уведомления</span>
+                    <button onclick="markAllRead()" style="background: none; border: none; color: var(--accent); cursor: pointer; font-size: 12px;">Прочитать</button>
+                </div>
+                <div class="notif-list" id="notif-list"></div>
+                
+                <form class="reminder-form" onsubmit="addReminder(event)">
+                    <div style="font-weight: bold; font-size: 12px; margin-bottom: 4px;">Новое напоминание</div>
+                    <input type="text" id="reminder-text" placeholder="О чём напомнить?" required>
+                    <input type="datetime-local" id="reminder-time" required>
+                    <button type="submit">Добавить</button>
+                </form>
+            </div>
+        </div>
     </div>
 
+    <!-- ПАНЕЛЬ ПОМОДОРО -->
+    <div class="pomo-panel" id="pomo-panel">
+        <h3 style="margin: 0 0 10px 0; font-size: 16px;">Помодоро</h3>
+        <div class="pomo-time" id="pomo-time">25:00</div>
+        <button class="pomo-btn" id="pomo-start">Старт</button>
+        <button class="pomo-btn reset" id="pomo-reset">Сброс</button>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО НАСТРОЕК -->
+    <div class="modal-overlay" id="settings-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2><i class="ph ph-gear"></i> Настройки</h2>
+                <button class="modal-close" onclick="document.getElementById('settings-modal').classList.remove('active')">&times;</button>
+            </div>
+            <form action="/update_settings" method="POST">
+                <div class="settings-group">
+                    <label>Сменить пароль</label>
+                    <input type="password" name="new_password" placeholder="Новый пароль">
+                </div>
+                <div class="settings-group">
+                    <label>Вид по умолчанию</label>
+                    <div class="custom-select" id="select-default-view">
+                        <div class="custom-select-trigger"><span class="custom-select-value">{% if user_settings['default_view'] == 'board' %}Доска{% elif user_settings['default_view'] == 'list' %}Список{% elif user_settings['default_view'] == 'calendar' %}Календарь{% else %}Гант{% endif %}</span><i class="ph ph-caret-down"></i></div>
+                        <div class="custom-select-options">
+                            <div class="custom-select-option {% if user_settings['default_view'] == 'board' %}selected{% endif %}" data-value="board">Доска</div>
+                            <div class="custom-select-option {% if user_settings['default_view'] == 'list' %}selected{% endif %}" data-value="list">Список</div>
+                            <div class="custom-select-option {% if user_settings['default_view'] == 'calendar' %}selected{% endif %}" data-value="calendar">Календарь</div>
+                            <div class="custom-select-option {% if user_settings['default_view'] == 'gantt' %}selected{% endif %}" data-value="gantt">Гант</div>
+                        </div>
+                        <input type="hidden" name="default_view" value="{{ user_settings['default_view'] }}">
+                    </div>
+                </div>
+                <div class="settings-group">
+                    <label class="checkbox-label"><input type="checkbox" name="sound_enabled" {% if user_settings['sound_enabled'] %}checked{% endif %}> Включить звук</label>
+                </div>
+                <div class="settings-group">
+                    <label>Громкость (0-100)</label>
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <input type="range" name="sound_volume" min="0" max="100" value="{{ user_settings['sound_volume'] }}" oninput="this.nextElementSibling.value = this.value; document.getElementById('test-volume').textContent = this.value;">
+                        <output id="test-volume" style="min-width: 30px; text-align: center; color: var(--text-muted); font-weight: bold;">{{ user_settings['sound_volume'] }}</output>
+                        <button type="button" class="btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="initAudio(); playSoundAndToast('Тестовое уведомление!', {{ user_settings['sound_volume'] }} / 100)">Проверить</button>
+                    </div>
+                </div>
+                <div class="settings-group">
+                    <label>За сколько часов предупреждать о дедлайне</label>
+                    <input type="number" name="deadline_notify_hours" value="{{ user_settings['deadline_notify_hours'] }}" min="1" max="72">
+                </div>
+                
+                <!-- TELEGRAM -->
+                <div class="settings-group" style="border-top: 1px solid var(--border-color); padding-top: 15px; margin-top: 15px;">
+                    <label>Telegram-бот</label>
+                    {% if user_settings['telegram_id'] %}
+                        <div style="color: #10b981; font-weight: bold; margin-bottom: 5px;">✅ Бот привязан!</div>
+                        <div style="font-size: 12px; color: var(--text-muted);">Напиши боту: #Проект Задача или просто текст.</div>
+                    {% else %}
+                        <button type="button" class="btn-secondary" onclick="generateTgCode()" style="width: 100%;">Привязать Telegram</button>
+                        <div id="tg-code-display" style="display: none; margin-top: 10px; text-align: center;">
+                            <div style="font-size: 12px; margin-bottom: 5px;">Твой код (отправь боту):</div>
+                            <div id="tg-code" style="font-size: 24px; font-weight: bold; color: var(--accent); letter-spacing: 2px;"></div>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <button type="submit" class="btn-primary" style="width: 100%; margin-top: 10px;">Сохранить настройки</button>
+            </form>
+            <hr style="border: none; border-top: 1px solid var(--border-color); margin: 20px 0;">
+            <div style="text-align: center;">
+                <a href="/delete_account" class="btn-danger" style="text-decoration: none; width: 100%; display: inline-flex;" onclick="return confirm('ВНИМАНИЕ! Это удалит ВСЕ ваши задачи, проекты и аккаунт навсегда. Вы уверены?');"><i class="ph ph-trash"></i> Удалить аккаунт</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="search-modal" id="search-modal">
+        <div class="search-box">
+            <input type="text" class="search-input-large" id="global-search-input" placeholder="Поиск задач... (Esc для выхода)" autocomplete="off">
+            <div class="search-results" id="search-results"></div>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toast-container"></div>
+
     <script>
+        // --- 1. ЗВУК ---
+        let audioCtx = null;
+        function initAudio() {
+            if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {} }
+            if (audioCtx && audioCtx.state === 'suspended') { try { audioCtx.resume(); } catch(e) {} }
+        }
+        document.addEventListener('click', initAudio, { once: true });
+        function playSound(volume) {
+            const soundEnabled = {{ 'true' if user_settings['sound_enabled'] else 'false' }};
+            if (!soundEnabled) return;
+            if (!audioCtx) initAudio();
+            if (!audioCtx) return;
+            try {
+                const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+                osc.type = 'sine'; osc.frequency.value = 880; gain.gain.value = volume * 0.5; 
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.2); 
+            } catch(e) {}
+        }
+
+        // --- 2. КАСТОМНЫЕ СЕЛЕКТЫ ---
         document.querySelectorAll('.custom-select').forEach(select => {
             const trigger = select.querySelector('.custom-select-trigger');
             const hiddenInput = select.querySelector('input[type="hidden"]');
-            
-            // Логика для палитры цветов
             if (select.id.includes('color')) {
                 const previewCircle = trigger.querySelector('.color-trigger-circle');
                 select.querySelectorAll('.color-swatch').forEach(swatch => {
@@ -308,20 +427,16 @@
                         select.classList.remove('open');
                     });
                 });
-            } 
-            // Логика для обычных селектов (приоритет)
-            else {
+            } else {
                 const options = select.querySelectorAll('.custom-select-option');
                 const valueDisplay = select.querySelector('.custom-select-value');
                 const priorityText = select.querySelector('#priority-text');
                 const priorityDot = select.querySelector('#priority-dot');
-                
                 options.forEach(option => {
                     option.addEventListener('click', (e) => {
                         e.stopPropagation();
                         const val = option.getAttribute('data-value');
                         hiddenInput.value = val;
-                        
                         if (priorityText && priorityDot) {
                             priorityText.textContent = val;
                             priorityDot.className = ''; 
@@ -331,106 +446,98 @@
                         } else if (valueDisplay) {
                             valueDisplay.innerHTML = option.innerHTML;
                         }
-
                         options.forEach(o => o.classList.remove('selected'));
                         option.classList.add('selected');
                         select.classList.remove('open');
                     });
                 });
             }
-
             trigger.addEventListener('click', (e) => {
                 e.stopPropagation();
                 document.querySelectorAll('.custom-select').forEach(s => { if (s !== select) s.classList.remove('open'); });
                 select.classList.toggle('open');
             });
         });
-        
         document.addEventListener('click', () => document.querySelectorAll('.custom-select').forEach(s => s.classList.remove('open')));
 
-        let draggedLabelId = null;
-        let draggedTaskId = null;
-
-        function dragLabelFromMenu(ev, labelId) {
-            draggedLabelId = labelId;
-            draggedTaskId = null;
-            ev.dataTransfer.setData("text/plain", labelId);
-            ev.dataTransfer.effectAllowed = "copy";
-        }
-
-        function dragLabelFromCard(ev, labelId, taskId) {
-            ev.stopPropagation();
-            draggedLabelId = labelId;
-            draggedTaskId = taskId;
-            ev.dataTransfer.setData("text/plain", labelId);
-            ev.dataTransfer.effectAllowed = "move";
-        }
-
-        function dropLabelOnTask(ev, taskId) {
-            ev.preventDefault();
-            ev.stopPropagation();
-            if (!draggedLabelId || draggedTaskId) return;
-            fetch(`/api/add_label_to_task/${taskId}/${draggedLabelId}`, { method: 'POST' }).then(res => res.json()).then(data => { if(data.success) window.location.reload(); });
-            draggedLabelId = null;
-        }
-
+        // --- 3. DRAG & DROP ТЕГОВ ---
+        let draggedLabelId = null; let draggedTaskId = null;
+        function dragLabelFromMenu(ev, labelId) { draggedLabelId = labelId; draggedTaskId = null; ev.dataTransfer.setData("text/plain", labelId); ev.dataTransfer.effectAllowed = "copy"; }
+        function dragLabelFromCard(ev, labelId, taskId) { ev.stopPropagation(); draggedLabelId = labelId; draggedTaskId = taskId; ev.dataTransfer.setData("text/plain", labelId); ev.dataTransfer.effectAllowed = "move"; }
+        function dropLabelOnTask(ev, taskId) { ev.preventDefault(); ev.stopPropagation(); if (!draggedLabelId || draggedTaskId) return; fetch(`/api/add_label_to_task/${taskId}/${draggedLabelId}`, { method: 'POST' }).then(res => res.json()).then(data => { if(data.success) window.location.reload(); }); draggedLabelId = null; }
         document.body.addEventListener('dragover', (e) => e.preventDefault());
-        document.body.addEventListener('drop', (e) => {
-            e.preventDefault();
-            if (draggedLabelId && draggedTaskId) {
-                fetch(`/api/remove_label_from_task/${draggedTaskId}/${draggedLabelId}`, { method: 'POST' }).then(res => res.json()).then(data => { if(data.success) window.location.reload(); });
-            }
-            draggedLabelId = null;
-            draggedTaskId = null;
-        });
+        document.body.addEventListener('drop', (e) => { e.preventDefault(); if (draggedLabelId && draggedTaskId) { fetch(`/api/remove_label_from_task/${draggedTaskId}/${draggedLabelId}`, { method: 'POST' }).then(res => res.json()).then(data => { if(data.success) window.location.reload(); }); } draggedLabelId = null; draggedTaskId = null; });
 
+        // --- 4. ЧАСЫ, ТЕМА, ТАЙМЕРЫ ---
         function updateClock() { document.getElementById('clock-time').textContent = new Date().toLocaleTimeString('ru-RU'); }
         setInterval(updateClock, 1000); updateClock();
-        
         const themeToggle = document.getElementById('theme-toggle');
         function updateThemeIcon() { themeToggle.innerHTML = document.documentElement.classList.contains('dark-theme') ? '<i class="ph ph-sun"></i>' : '<i class="ph ph-moon"></i>'; }
         updateThemeIcon();
-        themeToggle.addEventListener('click', () => {
-            document.documentElement.classList.toggle('dark-theme');
-            localStorage.setItem('theme', document.documentElement.classList.contains('dark-theme') ? 'dark' : 'light');
-            updateThemeIcon(); 
-            if (window.calendar) window.location.reload();
-        });
-        
-        document.getElementById('sidebar-toggle').addEventListener('click', () => {
-            document.documentElement.classList.toggle('sidebar-collapsed');
-            localStorage.setItem('sidebar', document.documentElement.classList.contains('sidebar-collapsed') ? 'collapsed' : 'open');
-        });
-
-        function updateTimers() {
-            document.querySelectorAll('.timer-display').forEach(el => {
-                let seconds = parseInt(el.getAttribute('data-seconds'));
-                if (el.getAttribute('data-active') === '1') { seconds += 1; el.setAttribute('data-seconds', seconds); }
-                el.innerHTML = `<i class="ph ph-timer"></i> ${Math.floor(seconds / 60)}м ${seconds % 60}с`;
-            });
-        }
+        themeToggle.addEventListener('click', () => { document.documentElement.classList.toggle('dark-theme'); localStorage.setItem('theme', document.documentElement.classList.contains('dark-theme') ? 'dark' : 'light'); updateThemeIcon(); if (window.calendar) window.location.reload(); });
+        document.getElementById('sidebar-toggle').addEventListener('click', () => { document.documentElement.classList.toggle('sidebar-collapsed'); localStorage.setItem('sidebar', document.documentElement.classList.contains('sidebar-collapsed') ? 'collapsed' : 'open'); });
+        function updateTimers() { document.querySelectorAll('.timer-display').forEach(el => { let seconds = parseInt(el.getAttribute('data-seconds')); if (el.getAttribute('data-active') === '1') { seconds += 1; el.setAttribute('data-seconds', seconds); } el.innerHTML = `<i class="ph ph-timer"></i> ${Math.floor(seconds / 60)}м ${seconds % 60}с`; }); }
         updateTimers(); setInterval(updateTimers, 1000);
         
-        if (document.querySelector('.kanban-list')) {
-            document.querySelectorAll('.kanban-list').forEach(list => {
-                new Sortable(list, { 
-                    group: 'kanban', animation: 150, ghostClass: 'sortable-ghost',
-                    filter: '.label-tag', preventOnFilter: false,
-                    onEnd: function (evt) { fetch(`/api/move_task/${evt.item.getAttribute('data-id')}/${evt.to.getAttribute('data-status')}`, { method: 'POST' }).then(() => { if(evt.to.getAttribute('data-status') == 'done') setTimeout(() => window.location.reload(), 500); }); }
-                });
-            });
-        }
+        if (document.querySelector('.kanban-list')) { document.querySelectorAll('.kanban-list').forEach(list => { new Sortable(list, { group: 'kanban', animation: 150, ghostClass: 'sortable-ghost', filter: '.label-tag', preventOnFilter: false, onEnd: function (evt) { fetch(`/api/move_task/${evt.item.getAttribute('data-id')}/${evt.to.getAttribute('data-status')}`, { method: 'POST' }).then(() => { if(evt.to.getAttribute('data-status') == 'done') setTimeout(() => window.location.reload(), 500); }); } }); }); }
+        const calendarEl = document.getElementById('calendar'); if (calendarEl) { const calendar = new FullCalendar.Calendar(calendarEl, { initialView: 'dayGridMonth', locale: 'ru', firstDay: 1, events: '/api/calendar_tasks', headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek' }, buttonText: { today: 'Сегодня', month: 'Месяц', week: 'Неделя' }, eventClick: function(info) { info.jsEvent.preventDefault(); if (info.event.url) window.location.href = info.event.url; } }); calendar.render(); window.calendar = calendar; }
+        const ganttEl = document.getElementById('gantt'); if (ganttEl) { fetch('/api/gantt_tasks').then(res => res.json()).then(tasks => { if(tasks.length > 0) { new Gantt("#gantt", tasks, { header_height: 50, column_width: 30, step: 24, view_modes: ['Day', 'Week', 'Month'], bar_height: 20, bar_corner_radius: 3, arrow_curve: 5, padding: 18, view_mode: 'Day', date_format: 'YYYY-MM-DD', custom_popup_html: null }); } else { ganttEl.innerHTML = '<text style="fill: var(--text-muted);">Нет задач с дедлайнами.</text>'; } }); }
 
-        const calendarEl = document.getElementById('calendar');
-        if (calendarEl) {
-            const calendar = new FullCalendar.Calendar(calendarEl, { initialView: 'dayGridMonth', locale: 'ru', firstDay: 1, events: '/api/calendar_tasks', headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek' }, buttonText: { today: 'Сегодня', month: 'Месяц', week: 'Неделя' }, eventClick: function(info) { info.jsEvent.preventDefault(); if (info.event.url) window.location.href = info.event.url; } });
-            calendar.render(); window.calendar = calendar;
-        }
+        // --- 5. УВЕДОМЛЕНИЯ ---
+        let lastNotifCount = -1;
+        const bellBtn = document.getElementById('bell-btn');
+        const notifDropdown = document.getElementById('notif-dropdown');
+        bellBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); notifDropdown.classList.toggle('active'); if (notifDropdown.classList.contains('active')) { loadNotifications(); } });
+        function loadNotifications() { fetch('/api/notifications').then(res => res.json()).then(data => { const list = document.getElementById('notif-list'); const badge = document.getElementById('notif-badge'); list.innerHTML = ''; let unreadCount = 0; if (data.length === 0) { list.innerHTML = '<div class="notif-empty">Нет уведомлений</div>'; badge.style.display = 'none'; } else { data.forEach(notif => { if (!notif.is_read) unreadCount++; const div = document.createElement('div'); div.className = `notif-item ${notif.is_read ? '' : 'unread'}`; let timeStr = new Date(notif.created_at).toLocaleString('ru-RU'); if (notif.remind_at) timeStr = "Напоминание на " + new Date(notif.remind_at).toLocaleString('ru-RU'); div.innerHTML = `<div style="margin-bottom: 4px;">${notif.message}</div><div style="font-size: 11px; color: var(--text-muted);">${timeStr}</div>`; list.appendChild(div); }); if (unreadCount > 0) { badge.style.display = 'flex'; badge.textContent = unreadCount; if (lastNotifCount !== -1 && unreadCount > lastNotifCount) { playSoundAndToast(data[0].message, {{ user_settings['sound_volume'] }} / 100); } } else { badge.style.display = 'none'; } lastNotifCount = unreadCount; } }); }
+        function markAllRead() { fetch('/api/mark_notifications_read', { method: 'POST' }).then(() => { loadNotifications(); lastNotifCount = 0; }); }
+        function addReminder(e) { e.preventDefault(); const text = document.getElementById('reminder-text').value; const time = document.getElementById('reminder-time').value; fetch('/api/add_reminder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, time: time }) }).then(res => res.json()).then(data => { if(data.success) { document.getElementById('reminder-text').value = ''; document.getElementById('reminder-time').value = ''; loadNotifications(); } }); }
+        function playSoundAndToast(msg, volume = null) { const vol = volume !== null ? volume : {{ user_settings['sound_volume'] }} / 100; playSound(vol); const container = document.getElementById('toast-container'); const toast = document.createElement('div'); toast.className = 'toast'; toast.innerHTML = `<i class="ph ph-bell" style="color: var(--accent); font-size: 20px;"></i> <div>${msg}</div>`; container.appendChild(toast); setTimeout(() => { toast.classList.add('fade-out'); setTimeout(() => toast.remove(), 300); }, 5000); }
+        setInterval(loadNotifications, 30000); setTimeout(() => { loadNotifications(); }, 1000);
+        document.addEventListener('click', (e) => { if (notifDropdown.classList.contains('active') && !notifDropdown.contains(e.target) && !bellBtn.contains(e.target)) { notifDropdown.classList.remove('active'); } });
 
-        const ganttEl = document.getElementById('gantt');
-        if (ganttEl) {
-            fetch('/api/gantt_tasks').then(res => res.json()).then(tasks => {
-                if(tasks.length > 0) { new Gantt("#gantt", tasks, { header_height: 50, column_width: 30, step: 24, view_modes: ['Day', 'Week', 'Month'], bar_height: 20, bar_corner_radius: 3, arrow_curve: 5, padding: 18, view_mode: 'Day', date_format: 'YYYY-MM-DD', custom_popup_html: null }); } else { ganttEl.innerHTML = '<text style="fill: var(--text-muted);">Нет задач с дедлайнами.</text>'; }
+        // --- 6. ГЛОБАЛЬНЫЙ ПОИСК ---
+        const searchModal = document.getElementById('search-modal');
+        const searchInput = document.getElementById('global-search-input');
+        const searchResults = document.getElementById('search-results');
+        document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); searchModal.classList.add('active'); searchInput.focus(); searchInput.value = ''; searchResults.innerHTML = ''; } if (e.key === 'Escape') { searchModal.classList.remove('active'); document.getElementById('settings-modal').classList.remove('active'); document.getElementById('notif-dropdown').classList.remove('active'); } });
+        let searchTimeout;
+        searchInput.addEventListener('input', (e) => { clearTimeout(searchTimeout); const q = e.target.value.trim(); if (!q) { searchResults.innerHTML = ''; return; } searchTimeout = setTimeout(() => { fetch(`/api/search_tasks?q=${encodeURIComponent(q)}`).then(res => res.json()).then(tasks => { searchResults.innerHTML = ''; if (tasks.length === 0) { searchResults.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">Ничего не найдено</div>'; } else { tasks.forEach(task => { const a = document.createElement('a'); a.href = `/task/${task.id}`; a.className = 'search-result-item'; a.textContent = task.title; searchResults.appendChild(a); }); } }); }, 300); });
+        searchModal.addEventListener('click', (e) => { if (e.target === searchModal) searchModal.classList.remove('active'); });
+
+        // --- 7. ПОМОДОРО ---
+        const pomoBtn = document.getElementById('pomo-btn');
+        const pomoPanel = document.getElementById('pomo-panel');
+        const pomoTimeDisplay = document.getElementById('pomo-time');
+        const pomoStartBtn = document.getElementById('pomo-start');
+        const pomoResetBtn = document.getElementById('pomo-reset');
+        let pomoInterval = null; let pomoTimeLeft = 25 * 60; let pomoIsRunning = false; let pomoIsBreak = false;
+
+        pomoBtn.addEventListener('click', () => { pomoPanel.classList.toggle('active'); });
+        function updatePomoDisplay() { const m = Math.floor(pomoTimeLeft / 60); const s = pomoTimeLeft % 60; pomoTimeDisplay.textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`; pomoTimeDisplay.style.color = pomoIsBreak ? '#10b981' : '#ef4444'; }
+        pomoStartBtn.addEventListener('click', () => {
+            if (pomoIsRunning) { clearInterval(pomoInterval); pomoStartBtn.textContent = 'Старт'; pomoIsRunning = false; } 
+            else {
+                pomoStartBtn.textContent = 'Пауза'; pomoIsRunning = true;
+                pomoInterval = setInterval(() => {
+                    pomoTimeLeft--; updatePomoDisplay();
+                    if (pomoTimeLeft <= 0) {
+                        clearInterval(pomoInterval); pomoIsRunning = false;
+                        playSoundAndToast(pomoIsBreak ? 'Перерыв окончен! Пора работать.' : 'Помидор окончен! Пора отдохнуть.', {{ user_settings['sound_volume'] }} / 100);
+                        pomoIsBreak = !pomoIsBreak; pomoTimeLeft = pomoIsBreak ? 5 * 60 : 25 * 60;
+                        pomoStartBtn.textContent = 'Старт'; updatePomoDisplay();
+                    }
+                }, 1000);
+            }
+        });
+        pomoResetBtn.addEventListener('click', () => { clearInterval(pomoInterval); pomoIsRunning = false; pomoIsBreak = false; pomoTimeLeft = 25 * 60; pomoStartBtn.textContent = 'Старт'; updatePomoDisplay(); });
+
+        // --- 8. TELEGRAM ---
+        function generateTgCode() {
+            fetch('/api/generate_tg_code').then(res => res.json()).then(data => {
+                if (data.code) {
+                    document.getElementById('tg-code').textContent = data.code;
+                    document.getElementById('tg-code-display').style.display = 'block';
+                }
             });
         }
     </script>
