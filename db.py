@@ -1,8 +1,14 @@
+import os
 import sqlite3
 
+DATABASE_PATH = os.environ.get(
+    'DATABASE_PATH',
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tracker.db')
+)
+
 def get_db_connection():
-    conn = sqlite3.connect('tracker.db', timeout=15)
-    conn.row_factory = sqlite3.Row 
+    conn = sqlite3.connect(DATABASE_PATH, timeout=15)
+    conn.row_factory = sqlite3.Row
     return conn
 
 def init_db():

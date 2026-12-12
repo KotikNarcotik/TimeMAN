@@ -35,10 +35,17 @@
 
         .tags-container { display: flex; flex-wrap: wrap; gap: 8px; }
         .tag-checkbox { display: none; }
-        .tag-label { padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border-color); cursor: pointer; font-size: 12px; font-weight: 600; opacity: 0.6; transition: 0.2s; }
-        .tag-checkbox:checked + .tag-label { opacity: 1; border-color: currentColor; background: var(--item-bg); box-shadow: 0 0 8px currentColor; }
+        .tag-label { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); border-color: color-mix(in srgb, var(--label-color) 45%, transparent); background: color-mix(in srgb, var(--label-color) 12%, var(--bg-color)); color: color-mix(in srgb, var(--label-color) 76%, var(--text-color)); cursor: pointer; font-size: 12px; font-weight: 700; opacity: 0.65; transition: 0.2s; }
+        .tag-checkbox:checked + .tag-label { opacity: 1; box-shadow: 0 0 0 2px color-mix(in srgb, var(--label-color) 22%, transparent); }
         
         .property-group { margin-bottom: 18px; }
+        .time-tracking-panel { background: var(--input-bg); padding: 14px; border-radius: 12px; border: 1px solid var(--border-color); margin-bottom: 18px; }
+        .time-tracking-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+        .time-tracking-total { color: var(--accent); font-size: 15px; font-weight: 800; font-family: monospace; text-align: right; }
+        .time-tracking-actions { display: flex; gap: 7px; }
+        .time-tracking-actions a { flex: 1; text-align: center; text-decoration: none; padding: 8px; border-radius: 8px; font-weight: 600; font-size: 13px; }
+        .manual-time-row { display: grid; grid-template-columns: minmax(0, 1fr) 78px 38px; gap: 6px; margin-top: 8px; }
+        .manual-time-row input { min-width: 0; box-sizing: border-box; }
         .property-label { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; display: block; }
         
         .dot-red { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
@@ -63,7 +70,7 @@
                     <input type="text" name="title" value="{{ task['title'] }}" required style="width: 100%; font-size: 28px; font-weight: 700; padding: 0 0 10px 0; border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--text-color); box-sizing: border-box; outline: none; margin-bottom: 20px; transition: 0.2s;" onfocus="this.style.borderBottomColor='var(--accent)'" onblur="this.style.borderBottomColor='transparent'">
                     
                     <label style="font-size: 13px; font-weight: 600; margin-bottom: 8px; display: block; color: var(--text-muted);">Описание и заметки</label>
-                    <div id="editor">{{ task['description'] | safe }}</div>
+                    <div id="editor">{{ safe_description | safe }}</div>
                     <input type="hidden" name="description" id="description_input">
 
                     <hr style="margin: 25px 0; border: none; border-top: 1px solid var(--border-color);">
@@ -194,7 +201,7 @@
                             {% for lbl in all_labels %}
                                 <div>
                                     <input type="checkbox" name="labels" value="{{ lbl['id'] }}" id="lbl_{{ lbl['id'] }}" class="tag-checkbox" {% if lbl['id'] in task_label_ids %}checked{% endif %}>
-                                    <label for="lbl_{{ lbl['id'] }}" class="tag-label" style="color: {{ lbl['color'] }}; border-color: {{ lbl['color'] }};">{{ lbl['name'] }}</label>
+                                    <label for="lbl_{{ lbl['id'] }}" class="tag-label" style="--label-color: {{ lbl['color'] }};">{{ lbl['name'] }}</label>
                                 </div>
                             {% else %}
                                 <span style="font-size: 13px; color: var(--text-muted);">Тегов пока нет. Создайте их в левом меню.</span>
@@ -202,22 +209,21 @@
                         </div>
                     </div>
 
-                    <div style="background: var(--input-bg); padding: 15px; border-radius: 12px; border: 1px solid var(--border-color); margin-bottom: 20px;">
-                        <div style="font-size: 12px; margin-bottom: 5px; color: var(--text-muted);">Потрачено:</div>
-                        <div style="font-size: 20px; font-weight: 800; color: var(--accent); margin-bottom: 12px;">{{ spent_str }}</div>
-                        
-                        <div style="display: flex; gap: 8px; margin-bottom: 8px;">
+                    <div class="time-tracking-panel">
+                        <div class="time-tracking-header">
+                            <span class="property-label" style="margin: 0;">Потрачено</span>
+                            <span class="time-tracking-total">{{ spent_str }}</span>
+                        </div>
+                        <div class="time-tracking-actions">
                             {% if is_active %}
-                                <a href="/stop" class="btn-danger" style="flex: 1; text-align: center; text-decoration: none; padding: 8px; border-radius: 8px; font-weight: 600; font-size: 13px;"><i class="ph ph-stop"></i> Стоп</a>
+                                <a href="/stop" class="btn-danger"><i class="ph ph-stop"></i> Стоп</a>
                             {% else %}
-                                <a href="/start/{{ task['id'] }}" class="btn-primary" style="flex: 1; text-align: center; text-decoration: none; padding: 8px; border-radius: 8px; font-weight: 600; font-size: 13px;"><i class="ph ph-play"></i> Старт</a>
+                                <a href="/start/{{ task['id'] }}" class="btn-primary"><i class="ph ph-play"></i> Старт</a>
                             {% endif %}
                         </div>
-                        
-                        <div style="display: flex; gap: 5px;">
-                            <input type="number" name="minutes" placeholder="Мин" min="0" style="flex: 1; padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); background: transparent; color: var(--text-color); outline: none; width: 100%; font-size: 13px;">
-                            
-                            <div class="custom-select" id="select-manualunit" style="width: 80px;">
+                        <div class="manual-time-row">
+                            <input type="number" name="minutes" placeholder="Добавить время" min="1" style="padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); background: transparent; color: var(--text-color); outline: none; font-size: 13px;">
+                            <div class="custom-select" id="select-manualunit">
                                 <div class="custom-select-trigger" style="padding: 8px;">
                                     <span class="custom-select-value" style="font-size: 12px;">Мин</span>
                                 </div>
@@ -226,10 +232,10 @@
                                     <div class="custom-select-option" data-value="hour">Час</div>
                                     <div class="custom-select-option" data-value="day">Сут</div>
                                 </div>
-                                <input type="hidden" name="time_unit" value="min">
+                                <input type="hidden" name="manual_time_unit" value="min">
                             </div>
                             
-                            <button type="submit" formaction="/add_manual_time/{{ task['id'] }}" class="btn-secondary" style="padding: 8px 10px;"><i class="ph ph-plus"></i></button>
+                            <button type="submit" formaction="/add_manual_time/{{ task['id'] }}" class="btn-secondary" style="padding: 8px 10px;" title="Добавить время"><i class="ph ph-plus"></i></button>
                         </div>
                     </div>
 

@@ -39,7 +39,7 @@
         .color-trigger-circle { width: 24px; height: 24px; border-radius: 50%; display: inline-block; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
         .labels-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px; margin-top: 10px; }
         .label-wrapper { display: inline-flex; align-items: center; gap: 4px; }
-        .label-wrapper .label-tag { margin: 0; padding: 4px 8px; }
+        .label-wrapper .label-tag { margin: 0; }
         .delete-label-btn { font-size: 14px; opacity: 0.4; cursor: pointer; color: #ef4444; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; transition: 0.2s; }
         .delete-label-btn:hover { opacity: 1; background: rgba(239, 68, 68, 0.15); }
         
@@ -105,6 +105,20 @@
         .pomo-btn { width: 100%; padding: 10px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; margin-top: 10px; background: #ef4444; color: white; }
         .pomo-btn:hover { background: #dc2626; }
         .pomo-btn.reset { background: var(--input-bg); color: var(--text-color); border: 1px solid var(--border-color); }
+        .pomo-panel { bottom: 82px; right: 355px; width: 270px; background: var(--dropdown-bg); border-color: var(--glass-border); border-radius: 20px; padding: 18px; box-shadow: var(--glass-shadow); backdrop-filter: var(--glass-blur); z-index: 9999; color: var(--text-color); }
+        .pomo-heading { width: 100%; display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+        .pomo-mode { font-size: 11px; font-weight: 800; letter-spacing: .08em; color: var(--text-muted); text-transform: uppercase; }
+        .pomo-dial { --pomo-color: #ef4444; --pomo-progress: 100%; width: 150px; height: 150px; display: grid; place-items: center; border-radius: 50%; margin: 3px 0 14px; background: conic-gradient(var(--pomo-color) var(--pomo-progress), var(--border-color) 0); transition: background .3s ease; }
+        .pomo-dial-inner { width: 130px; height: 130px; display: grid; place-items: center; border-radius: 50%; background: var(--dropdown-bg); box-shadow: inset 0 0 0 1px var(--glass-border); }
+        .pomo-time { font-size: 34px; margin: 0; letter-spacing: -.05em; color: var(--pomo-color, #ef4444); }
+        .pomo-durations { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+        .pomo-duration { display: flex; align-items: center; gap: 6px; padding: 7px 9px; border-radius: 10px; background: var(--input-bg); border: 1px solid var(--border-color); color: var(--text-muted); font-size: 11px; }
+        .pomo-duration input { min-width: 0; width: 38px; border: 0; outline: 0; background: transparent; color: var(--text-color); font-weight: 700; text-align: center; }
+        .pomo-actions { display: flex; width: 100%; gap: 8px; margin-top: 12px; }
+        .pomo-actions .pomo-btn { flex: 1; margin-top: 0; background: var(--pomo-color, #ef4444); transition: transform .18s ease, filter .18s ease; }
+        .pomo-actions .pomo-btn:hover { filter: brightness(.94); transform: translateY(-1px); }
+        .pomo-actions .pomo-btn.reset { flex: 0 0 42px; background: var(--input-bg); }
+        @media (max-width: 700px) { .pomo-panel { top: 12px; right: 12px; bottom: auto; width: min(270px, calc(100vw - 60px)); } .notif-dropdown { max-height: 320px; } }
     </style>
 </head>
 <body class="app-body">
@@ -124,6 +138,7 @@
             {% for p in projects %}
                 <div style="display: flex; justify-content: space-between; align-items: center; padding-right: 5px;">
                     <a href="/?project_id={{ p['id'] }}&view={{ current_view }}" class="project-item {% if current_project and current_project['id'] == p['id'] %}active{% endif %}" style="flex: 1;"><span class="dot" style="background: {{ p['color'] }}; box-shadow: 0 0 8px {{ p['color'] }};"></span> <span class="nav-text">{{ p['name'] }}</span></a>
+                    <button type="button" class="btn-icon" title="Переименовать проект" data-project-id="{{ p['id'] }}" data-project-name="{{ p['name'] }}" onclick="renameProject(this.dataset.projectId, this.dataset.projectName)" style="font-size: 14px; opacity: 0.5;"><i class="ph ph-pencil-simple"></i></button>
                     <a href="/delete_project/{{ p['id'] }}" class="btn-icon" onclick="return confirm('Удалить проект?');" style="font-size: 14px; opacity: 0.5;"><i class="ph ph-x"></i></a>
                 </div>
             {% endfor %}
@@ -173,7 +188,7 @@
             <div class="labels-list">
                 {% for lbl in all_labels %}
                     <div class="label-wrapper">
-                        <a href="/?label_id={{ lbl['id'] }}&view={{ current_view }}" class="label-tag {% if current_label and current_label['id'] == lbl['id'] %}active{% endif %}" style="background: {{ lbl['color'] }}15; color: {{ lbl['color'] }}; border: 1px solid {{ lbl['color'] }}40; cursor: grab;" draggable="true" ondragstart="dragLabelFromMenu(event, {{ lbl['id'] }})" data-label-id="{{ lbl['id'] }}">{{ lbl['name'] }}</a>
+                        <a href="/?label_id={{ lbl['id'] }}&view={{ current_view }}" class="label-tag {% if current_label and current_label['id'] == lbl['id'] %}active{% endif %}" style="--label-color: {{ lbl['color'] }}; cursor: grab;" draggable="true" ondragstart="dragLabelFromMenu(event, {{ lbl['id'] }})" data-label-id="{{ lbl['id'] }}">{{ lbl['name'] }}</a>
                         <a href="/delete_label/{{ lbl['id'] }}" class="delete-label-btn" onclick="return confirm('Удалить тег?');" title="Удалить тег"><i class="ph ph-x"></i></a>
                     </div>
                 {% endfor %}
@@ -257,7 +272,7 @@
                         {% for task in all_tasks %}
                         <tr class="{% if task['status'] == 'done' %}row-done{% endif %}">
                             <td><input type="checkbox" class="task-checkbox" value="{{ task['id'] }}"></td>
-                            <td><div class="task-title-cell"><a href="/task/{{ task['id'] }}" class="task-link">{{ task['title'] }}</a>{% for lbl in task['labels'] %}<span class="label-tag" style="background: {{ lbl['color'] }}15; color: {{ lbl['color'] }}; border: 1px solid {{ lbl['color'] }}40;">{{ lbl['name'] }}</span>{% endfor %}</div></td>
+                            <td><div class="task-title-cell"><a href="/task/{{ task['id'] }}" class="task-link">{{ task['title'] }}</a>{% for lbl in task['labels'] %}<span class="label-tag" style="--label-color: {{ lbl['color'] }};">{{ lbl['name'] }}</span>{% endfor %}</div></td>
                             <td><span class="status-badge status-{{ task['status'] }}">{% if task['status'] == 'todo' %}В планах{% elif task['status'] == 'in_progress' %}В работе{% elif task['status'] == 'review' %}На проверке{% elif task['status'] == 'done' %}Готово{% endif %}</span></td>
                             <td class="{% if task['is_overdue'] %}text-red{% endif %}"><i class="ph ph-calendar"></i> {{ task['due_date'] or '—' }}</td>
                             <td><span class="priority-indicator priority-{{ task['priority'] }}"><span class="priority-dot"></span> {{ task['priority'] }}</span></td>
@@ -309,10 +324,13 @@
 
     <!-- ПАНЕЛЬ ПОМОДОРО -->
     <div class="pomo-panel" id="pomo-panel">
-        <h3 style="margin: 0 0 10px 0; font-size: 16px;">Помодоро</h3>
-        <div class="pomo-time" id="pomo-time">25:00</div>
-        <button class="pomo-btn" id="pomo-start">Старт</button>
-        <button class="pomo-btn reset" id="pomo-reset">Сброс</button>
+        <div class="pomo-heading"><strong>Помодоро</strong><span class="pomo-mode" id="pomo-mode">Фокус</span></div>
+        <div class="pomo-dial" id="pomo-dial"><div class="pomo-dial-inner"><div class="pomo-time" id="pomo-time">25:00</div></div></div>
+        <div class="pomo-durations">
+            <label class="pomo-duration"><i class="ph ph-target"></i> Фокус <input id="pomo-focus-minutes" type="number" min="1" max="180" value="25" aria-label="Минуты фокуса"></label>
+            <label class="pomo-duration"><i class="ph ph-coffee"></i> Перерыв <input id="pomo-break-minutes" type="number" min="1" max="60" value="5" aria-label="Минуты перерыва"></label>
+        </div>
+        <div class="pomo-actions"><button class="pomo-btn" id="pomo-start">Старт</button><button class="pomo-btn reset" id="pomo-reset" title="Сбросить"><i class="ph ph-arrow-counter-clockwise"></i></button></div>
     </div>
 
     <!-- МОДАЛЬНОЕ ОКНО НАСТРОЕК -->
@@ -377,6 +395,23 @@
             <div style="text-align: center;">
                 <a href="/delete_account" class="btn-danger" style="text-decoration: none; width: 100%; display: inline-flex;" onclick="return confirm('ВНИМАНИЕ! Это удалит ВСЕ ваши задачи, проекты и аккаунт навсегда. Вы уверены?');"><i class="ph ph-trash"></i> Удалить аккаунт</a>
             </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="rename-project-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2><i class="ph ph-pencil-simple"></i> Переименовать проект</h2>
+                <button class="modal-close" type="button" onclick="closeProjectRename()">&times;</button>
+            </div>
+            <form id="rename-project-form">
+                <label class="settings-group" for="rename-project-name">Название проекта</label>
+                <input id="rename-project-name" name="project_name" type="text" maxlength="80" required>
+                <div style="display: flex; gap: 8px; margin-top: 16px;">
+                    <button class="btn-secondary" type="button" onclick="closeProjectRename()" style="flex: 1;">Отмена</button>
+                    <button class="btn-primary" type="submit" style="flex: 1;">Сохранить</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -488,10 +523,10 @@
         const bellBtn = document.getElementById('bell-btn');
         const notifDropdown = document.getElementById('notif-dropdown');
         bellBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); notifDropdown.classList.toggle('active'); if (notifDropdown.classList.contains('active')) { loadNotifications(); } });
-        function loadNotifications() { fetch('/api/notifications').then(res => res.json()).then(data => { const list = document.getElementById('notif-list'); const badge = document.getElementById('notif-badge'); list.innerHTML = ''; let unreadCount = 0; if (data.length === 0) { list.innerHTML = '<div class="notif-empty">Нет уведомлений</div>'; badge.style.display = 'none'; } else { data.forEach(notif => { if (!notif.is_read) unreadCount++; const div = document.createElement('div'); div.className = `notif-item ${notif.is_read ? '' : 'unread'}`; let timeStr = new Date(notif.created_at).toLocaleString('ru-RU'); if (notif.remind_at) timeStr = "Напоминание на " + new Date(notif.remind_at).toLocaleString('ru-RU'); div.innerHTML = `<div style="margin-bottom: 4px;">${notif.message}</div><div style="font-size: 11px; color: var(--text-muted);">${timeStr}</div>`; list.appendChild(div); }); if (unreadCount > 0) { badge.style.display = 'flex'; badge.textContent = unreadCount; if (lastNotifCount !== -1 && unreadCount > lastNotifCount) { playSoundAndToast(data[0].message, {{ user_settings['sound_volume'] }} / 100); } } else { badge.style.display = 'none'; } lastNotifCount = unreadCount; } }); }
+        function loadNotifications() { fetch('/api/notifications').then(res => res.json()).then(data => { const list = document.getElementById('notif-list'); const badge = document.getElementById('notif-badge'); list.innerHTML = ''; let unreadCount = 0; if (data.length === 0) { list.innerHTML = '<div class="notif-empty">Нет уведомлений</div>'; badge.style.display = 'none'; } else { data.forEach(notif => { if (!notif.is_read) unreadCount++; const div = document.createElement('div'); div.className = `notif-item ${notif.is_read ? '' : 'unread'}`; let timeStr = new Date(notif.created_at).toLocaleString('ru-RU'); if (notif.remind_at) timeStr = "Напоминание на " + new Date(notif.remind_at).toLocaleString('ru-RU'); const messageEl = document.createElement('div'); messageEl.style.marginBottom = '4px'; messageEl.textContent = notif.message; const timeEl = document.createElement('div'); timeEl.style.cssText = 'font-size: 11px; color: var(--text-muted);'; timeEl.textContent = timeStr; div.append(messageEl, timeEl); list.appendChild(div); }); if (unreadCount > 0) { badge.style.display = 'flex'; badge.textContent = unreadCount; if (lastNotifCount !== -1 && unreadCount > lastNotifCount) { playSoundAndToast(data[0].message, {{ user_settings['sound_volume'] }} / 100); } } else { badge.style.display = 'none'; } lastNotifCount = unreadCount; } }); }
         function markAllRead() { fetch('/api/mark_notifications_read', { method: 'POST' }).then(() => { loadNotifications(); lastNotifCount = 0; }); }
         function addReminder(e) { e.preventDefault(); const text = document.getElementById('reminder-text').value; const time = document.getElementById('reminder-time').value; fetch('/api/add_reminder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, time: time }) }).then(res => res.json()).then(data => { if(data.success) { document.getElementById('reminder-text').value = ''; document.getElementById('reminder-time').value = ''; loadNotifications(); } }); }
-        function playSoundAndToast(msg, volume = null) { const vol = volume !== null ? volume : {{ user_settings['sound_volume'] }} / 100; playSound(vol); const container = document.getElementById('toast-container'); const toast = document.createElement('div'); toast.className = 'toast'; toast.innerHTML = `<i class="ph ph-bell" style="color: var(--accent); font-size: 20px;"></i> <div>${msg}</div>`; container.appendChild(toast); setTimeout(() => { toast.classList.add('fade-out'); setTimeout(() => toast.remove(), 300); }, 5000); }
+        function playSoundAndToast(msg, volume = null) { const vol = volume !== null ? volume : {{ user_settings['sound_volume'] }} / 100; playSound(vol); const container = document.getElementById('toast-container'); const toast = document.createElement('div'); toast.className = 'toast'; const icon = document.createElement('i'); icon.className = 'ph ph-bell'; icon.style.cssText = 'color: var(--accent); font-size: 20px;'; const message = document.createElement('div'); message.textContent = msg; toast.append(icon, message); container.appendChild(toast); setTimeout(() => { toast.classList.add('fade-out'); setTimeout(() => toast.remove(), 300); }, 5000); }
         setInterval(loadNotifications, 30000); setTimeout(() => { loadNotifications(); }, 1000);
         document.addEventListener('click', (e) => { if (notifDropdown.classList.contains('active') && !notifDropdown.contains(e.target) && !bellBtn.contains(e.target)) { notifDropdown.classList.remove('active'); } });
 
@@ -499,7 +534,7 @@
         const searchModal = document.getElementById('search-modal');
         const searchInput = document.getElementById('global-search-input');
         const searchResults = document.getElementById('search-results');
-        document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); searchModal.classList.add('active'); searchInput.focus(); searchInput.value = ''; searchResults.innerHTML = ''; } if (e.key === 'Escape') { searchModal.classList.remove('active'); document.getElementById('settings-modal').classList.remove('active'); document.getElementById('notif-dropdown').classList.remove('active'); } });
+        document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); searchModal.classList.add('active'); searchInput.focus(); searchInput.value = ''; searchResults.innerHTML = ''; } if (e.key === 'Escape') { searchModal.classList.remove('active'); document.getElementById('settings-modal').classList.remove('active'); document.getElementById('rename-project-modal').classList.remove('active'); document.getElementById('notif-dropdown').classList.remove('active'); } });
         let searchTimeout;
         searchInput.addEventListener('input', (e) => { clearTimeout(searchTimeout); const q = e.target.value.trim(); if (!q) { searchResults.innerHTML = ''; return; } searchTimeout = setTimeout(() => { fetch(`/api/search_tasks?q=${encodeURIComponent(q)}`).then(res => res.json()).then(tasks => { searchResults.innerHTML = ''; if (tasks.length === 0) { searchResults.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">Ничего не найдено</div>'; } else { tasks.forEach(task => { const a = document.createElement('a'); a.href = `/task/${task.id}`; a.className = 'search-result-item'; a.textContent = task.title; searchResults.appendChild(a); }); } }); }, 300); });
         searchModal.addEventListener('click', (e) => { if (e.target === searchModal) searchModal.classList.remove('active'); });
@@ -510,12 +545,30 @@
         const pomoTimeDisplay = document.getElementById('pomo-time');
         const pomoStartBtn = document.getElementById('pomo-start');
         const pomoResetBtn = document.getElementById('pomo-reset');
-        let pomoInterval = null; let pomoTimeLeft = 25 * 60; let pomoIsRunning = false; let pomoIsBreak = false;
+        const pomoDial = document.getElementById('pomo-dial');
+        const pomoMode = document.getElementById('pomo-mode');
+        const focusInput = document.getElementById('pomo-focus-minutes');
+        const breakInput = document.getElementById('pomo-break-minutes');
+        let pomoInterval = null; let pomoTimeLeft = Number(focusInput.value) * 60; let pomoIsRunning = false; let pomoIsBreak = false;
+        const pomoDuration = (isBreak = pomoIsBreak) => Number((isBreak ? breakInput : focusInput).value) * 60;
 
         pomoBtn.addEventListener('click', () => { pomoPanel.classList.toggle('active'); });
-        function updatePomoDisplay() { const m = Math.floor(pomoTimeLeft / 60); const s = pomoTimeLeft % 60; pomoTimeDisplay.textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`; pomoTimeDisplay.style.color = pomoIsBreak ? '#10b981' : '#ef4444'; }
+        function updatePomoDisplay() {
+            const m = Math.floor(pomoTimeLeft / 60); const s = pomoTimeLeft % 60;
+            pomoTimeDisplay.textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+            const color = pomoIsBreak ? '#10b981' : '#ef4444';
+            pomoPanel.style.setProperty('--pomo-color', color);
+            pomoDial.style.setProperty('--pomo-color', color);
+            pomoDial.style.setProperty('--pomo-progress', `${Math.max(0, Math.min(100, pomoTimeLeft / pomoDuration() * 100))}%`);
+            pomoMode.textContent = pomoIsBreak ? 'Перерыв' : 'Фокус';
+        }
+        [focusInput, breakInput].forEach((input) => input.addEventListener('change', () => {
+            const max = input === focusInput ? 180 : 60;
+            input.value = Math.max(1, Math.min(max, Number(input.value) || 1));
+            if (!pomoIsRunning) { pomoTimeLeft = pomoDuration(); updatePomoDisplay(); }
+        }));
         pomoStartBtn.addEventListener('click', () => {
-            if (pomoIsRunning) { clearInterval(pomoInterval); pomoStartBtn.textContent = 'Старт'; pomoIsRunning = false; } 
+            if (pomoIsRunning) { clearInterval(pomoInterval); pomoStartBtn.textContent = 'Продолжить'; pomoIsRunning = false; }
             else {
                 pomoStartBtn.textContent = 'Пауза'; pomoIsRunning = true;
                 pomoInterval = setInterval(() => {
@@ -523,13 +576,14 @@
                     if (pomoTimeLeft <= 0) {
                         clearInterval(pomoInterval); pomoIsRunning = false;
                         playSoundAndToast(pomoIsBreak ? 'Перерыв окончен! Пора работать.' : 'Помидор окончен! Пора отдохнуть.', {{ user_settings['sound_volume'] }} / 100);
-                        pomoIsBreak = !pomoIsBreak; pomoTimeLeft = pomoIsBreak ? 5 * 60 : 25 * 60;
+                        pomoIsBreak = !pomoIsBreak; pomoTimeLeft = pomoDuration();
                         pomoStartBtn.textContent = 'Старт'; updatePomoDisplay();
                     }
                 }, 1000);
             }
         });
-        pomoResetBtn.addEventListener('click', () => { clearInterval(pomoInterval); pomoIsRunning = false; pomoIsBreak = false; pomoTimeLeft = 25 * 60; pomoStartBtn.textContent = 'Старт'; updatePomoDisplay(); });
+        pomoResetBtn.addEventListener('click', () => { clearInterval(pomoInterval); pomoIsRunning = false; pomoIsBreak = false; pomoTimeLeft = pomoDuration(false); pomoStartBtn.textContent = 'Старт'; updatePomoDisplay(); });
+        updatePomoDisplay();
 
         // --- 8. TELEGRAM ---
         function generateTgCode() {
@@ -540,6 +594,26 @@
                 }
             });
         }
+        let projectToRename = null;
+        const renameProjectModal = document.getElementById('rename-project-modal');
+        const renameProjectName = document.getElementById('rename-project-name');
+        function renameProject(projectId, currentName) {
+            projectToRename = projectId;
+            renameProjectName.value = currentName;
+            renameProjectModal.classList.add('active');
+            renameProjectName.focus();
+            renameProjectName.select();
+        }
+        function closeProjectRename() { renameProjectModal.classList.remove('active'); projectToRename = null; }
+        document.getElementById('rename-project-form').addEventListener('submit', (event) => {
+            event.preventDefault();
+            if (projectToRename === null || !renameProjectName.value.trim()) return;
+            const form = new FormData(); form.append('project_name', renameProjectName.value.trim());
+            fetch(`/rename_project/${projectToRename}`, { method: 'POST', body: form })
+                .then(response => response.json())
+                .then(data => { if (data.success) window.location.reload(); else alert(data.error || 'Не удалось переименовать проект'); })
+                .catch(() => alert('Не удалось связаться с сайтом'));
+        });
     </script>
 </body>
 </html>

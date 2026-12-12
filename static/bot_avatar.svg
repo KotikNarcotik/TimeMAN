@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#8b5cf6;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#ec4899;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Темный фон со скругленными углами -->
+  <rect width="512" height="512" rx="120" fill="#0f111a"/>
+  
+  <!-- Корпус секундомера -->
+  <circle cx="256" cy="280" r="140" fill="none" stroke="url(#grad)" stroke-width="36" stroke-linecap="round"/>
+  
+  <!-- Кнопка сверху -->
+  <rect x="216" y="90" width="80" height="36" rx="10" fill="url(#grad)"/>
+  
+  <!-- Боковая кнопка -->
+  <rect x="360" y="150" width="36" height="60" rx="10" fill="url(#grad)" transform="rotate(45 378 180)"/>
+  
+  <!-- Кнопка Play внутри -->
+  <path d="M225 220 L315 280 L225 340 Z" fill="url(#grad)" stroke="url(#grad)" stroke-width="10" stroke-linejoin="round"/>
+</svg>

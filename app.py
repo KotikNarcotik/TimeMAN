@@ -1,16 +1,36 @@
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
 from werkzeug.security import generate_password_hash, check_password_hash
+import bleach
 import db
 import datetime
 import os
-import random
+import re
 import string
+import secrets
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('SECRET_KEY', 'super_secret_key_123')
+app.config['ADMIN_USERNAME'] = os.environ.get('ADMIN_USERNAME', '').strip()
+
+ALLOWED_STATUSES = {'todo', 'in_progress', 'review', 'done'}
+DESCRIPTION_TAGS = {
+    'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'ol', 'ul', 'li',
+    'h1', 'h2', 'h3', 'blockquote', 'pre', 'code', 'a', 'span'
+}
+DESCRIPTION_ATTRIBUTES = {'a': ['href', 'target', 'rel'], '*': ['class']}
+
+def clean_description(value):
+    return bleach.clean(value or '', tags=DESCRIPTION_TAGS, attributes=DESCRIPTION_ATTRIBUTES,
+                        protocols={'http', 'https', 'mailto'}, strip=True)
 
 with app.app_context():
     db.init_db()
+    if app.config['ADMIN_USERNAME']:
+        conn = db.get_db_connection()
+        conn.execute('UPDATE users SET is_admin = 0')
+        conn.execute('UPDATE users SET is_admin = 1 WHERE username = ?', (app.config['ADMIN_USERNAME'],))
+        conn.commit()
+        conn.close()
 
 def get_task_seconds(task_id, sessions):
     total_seconds = 0
@@ -45,8 +65,7 @@ def register():
         if conn.execute('SELECT * FROM users WHERE username = ?', (username,)).fetchone():
             flash('Пользователь уже существует!')
         else:
-            count = conn.execute('SELECT COUNT(*) FROM users').fetchone()[0]
-            is_admin = 1 if count == 0 else 0
+            is_admin = int(bool(app.config['ADMIN_USERNAME']) and username.strip() == app.config['ADMIN_USERNAME'])
             conn.execute('INSERT INTO users (username, password_hash, is_admin) VALUES (?, ?, ?)', (username, generate_password_hash(password), is_admin))
             conn.commit(); conn.close()
             return redirect(url_for('login'))
@@ -105,7 +124,7 @@ def delete_account():
 @app.route("/api/generate_tg_code")
 def generate_tg_code():
     if 'user_id' not in session: return jsonify({"error": "Unauthorized"}), 401
-    code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
+    code = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(8))
     conn = db.get_db_connection()
     conn.execute('UPDATE users SET tg_link_code = ? WHERE id = ?', (code, session['user_id']))
     conn.commit(); conn.close()
@@ -113,24 +132,43 @@ def generate_tg_code():
 
 @app.route("/api/bot/link", methods=['POST'])
 def bot_link():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     code = data.get('code')
     tg_id = data.get('tg_id')
     if not code or not tg_id: return jsonify({"success": False, "error": "Missing data"})
     conn = db.get_db_connection()
     user = conn.execute('SELECT * FROM users WHERE tg_link_code = ?', (code,)).fetchone()
     if user:
+        already_linked = conn.execute('SELECT id FROM users WHERE telegram_id = ? AND id != ?',
+                                      (tg_id, user['id'])).fetchone()
+        if already_linked:
+            conn.close()
+            return jsonify({"success": False, "error": "Этот Telegram уже привязан к другому профилю"})
         conn.execute('UPDATE users SET telegram_id = ?, tg_link_code = NULL WHERE id = ?', (tg_id, user['id']))
         conn.commit(); conn.close()
         return jsonify({"success": True, "username": user['username']})
     conn.close()
     return jsonify({"success": False, "error": "Неверный код"})
 
+@app.route("/api/bot/profile", methods=['POST'])
+def bot_profile():
+    data = request.get_json(silent=True) or {}
+    tg_id = data.get('tg_id')
+    if not tg_id:
+        return jsonify({"success": False, "error": "Не передан Telegram ID"}), 400
+    conn = db.get_db_connection()
+    user = conn.execute('SELECT username FROM users WHERE telegram_id = ?', (tg_id,)).fetchone()
+    conn.close()
+    if not user:
+        return jsonify({"success": True, "linked": False})
+    return jsonify({"success": True, "linked": True, "username": user['username']})
+
 @app.route("/api/bot/add_task", methods=['POST'])
 def bot_add_task():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     tg_id = data.get('tg_id')
-    text = data.get('text', '').strip()
+    text = data.get('text', '')
+    text = text.strip() if isinstance(text, str) else ''
     if not tg_id or not text: return jsonify({"success": False, "error": "Missing data"})
     
     conn = db.get_db_connection()
@@ -141,15 +179,32 @@ def bot_add_task():
         
     project_id = None
     title = text
+
+    estimate_match = re.search(r'\s+~(\d+)\s*(мин|м|minutes?|m|ч|час(?:а|ов)?|h|hours?|д|дн|days?)\s*$', title, re.IGNORECASE)
+    estimated_min = 0
+    if estimate_match:
+        amount = int(estimate_match.group(1))
+        unit = estimate_match.group(2).lower()
+        if unit in {'ч', 'час', 'часа', 'часов', 'h', 'hour', 'hours'}:
+            estimated_min = amount * 60
+        elif unit in {'д', 'дн', 'day', 'days'}:
+            estimated_min = amount * 1440
+        else:
+            estimated_min = amount
+        if amount <= 0 or estimated_min > 10080:
+            conn.close()
+            return jsonify({"success": False, "error": "Время должно быть от 1 минуты до 7 дней"})
+        title = title[:estimate_match.start()].strip()
     
-    if text.startswith('#'):
-        parts = text.split(' ', 1)
+    if title.startswith('#'):
+        parts = title.split(' ', 1)
         project_name = parts[0][1:] 
         title = parts[1] if len(parts) > 1 else "Без названия"
         project = conn.execute('SELECT * FROM projects WHERE user_id = ? AND name = ?', (user['id'], project_name)).fetchone()
         if project:
             project_id = project['id']
         else:
+            conn.close()
             return jsonify({"success": False, "error": f"Проект '{project_name}' не найден"})
     else:
         inbox = conn.execute('SELECT * FROM projects WHERE user_id = ? AND name = "Инбокс"', (user['id'],)).fetchone()
@@ -159,10 +214,13 @@ def bot_add_task():
             cur = conn.execute('INSERT INTO projects (user_id, name, color) VALUES (?, "Инбокс", "#64748b")', (user['id'],))
             project_id = cur.lastrowid
             
-    conn.execute('INSERT INTO tasks (user_id, project_id, title, priority) VALUES (?, ?, ?, ?)', 
-                 (user['id'], project_id, title, 'Обычный'))
+    if not title:
+        conn.close()
+        return jsonify({"success": False, "error": "У задачи должен быть заголовок"})
+    conn.execute('INSERT INTO tasks (user_id, project_id, title, priority, estimated_min) VALUES (?, ?, ?, ?, ?)',
+                 (user['id'], project_id, title, 'Обычный', estimated_min))
     conn.commit(); conn.close()
-    return jsonify({"success": True, "title": title})
+    return jsonify({"success": True, "title": title, "estimated_min": estimated_min})
 
 # --- API УВЕДОМЛЕНИЙ ---
 @app.route("/api/notifications")
@@ -246,10 +304,15 @@ def index():
     query += ' ORDER BY id DESC'
     
     tasks = conn.execute(query, params).fetchall()
-    all_sessions = conn.execute('SELECT * FROM sessions').fetchall()
+    all_sessions = conn.execute('''SELECT s.* FROM sessions s JOIN tasks t ON s.task_id = t.id
+                                   WHERE t.user_id = ?''', (session['user_id'],)).fetchall()
     labels = conn.execute('SELECT * FROM labels WHERE user_id = ?', (session['user_id'],)).fetchall()
     all_subtasks = conn.execute('SELECT s.* FROM subtasks s JOIN tasks t ON s.task_id = t.id WHERE t.user_id = ?', (session['user_id'],)).fetchall()
-    all_task_labels = conn.execute('SELECT tl.task_id, l.* FROM task_labels tl JOIN labels l ON tl.label_id = l.id JOIN tasks t ON tl.task_id = t.id WHERE t.user_id = ?', (session['user_id'],)).fetchall()
+    all_task_labels = conn.execute('''SELECT tl.task_id, l.* FROM task_labels tl
+                                      JOIN labels l ON tl.label_id = l.id
+                                      JOIN tasks t ON tl.task_id = t.id
+                                      WHERE t.user_id = ? AND l.user_id = ?''',
+                                   (session['user_id'], session['user_id'])).fetchall()
     
     subtasks_dict = {}
     for s in all_subtasks: subtasks_dict.setdefault(s['task_id'], []).append(s)
@@ -278,7 +341,8 @@ def index():
     conn.close()
     
     board = {'todo': [], 'in_progress': [], 'review': [], 'done': []}
-    for t in processed_tasks: board[t['status']].append(t)
+    for t in processed_tasks:
+        board[t['status'] if t['status'] in ALLOWED_STATUSES else 'todo'].append(t)
 
     return render_template('index.html', board=board, all_tasks=processed_tasks, projects=projects, 
                            current_project=current_project, current_label=current_label, current_view=current_view, 
@@ -305,10 +369,31 @@ def add_project():
 def delete_project(project_id):
     if 'user_id' not in session: return redirect(url_for('login'))
     conn = db.get_db_connection()
-    conn.execute('UPDATE tasks SET project_id = NULL WHERE project_id = ?', (project_id,))
+    project = conn.execute('SELECT id FROM projects WHERE id = ? AND user_id = ?',
+                           (project_id, session['user_id'])).fetchone()
+    if not project:
+        conn.close()
+        return "Проект не найден", 404
+    conn.execute('UPDATE tasks SET project_id = NULL WHERE project_id = ? AND user_id = ?',
+                 (project_id, session['user_id']))
     conn.execute('DELETE FROM projects WHERE id = ? AND user_id = ?', (project_id, session['user_id']))
     conn.commit(); conn.close()
     return redirect(url_for('index'))
+
+@app.route("/rename_project/<int:project_id>", methods=['POST'])
+def rename_project(project_id):
+    if 'user_id' not in session: return redirect(url_for('login'))
+    name = request.form.get('project_name', '').strip()
+    if not name:
+        return jsonify({"success": False, "error": "Введите название проекта"}), 400
+    conn = db.get_db_connection()
+    cur = conn.execute('UPDATE projects SET name = ? WHERE id = ? AND user_id = ?',
+                       (name, project_id, session['user_id']))
+    renamed = cur.rowcount > 0
+    conn.commit(); conn.close()
+    if not renamed:
+        return jsonify({"success": False, "error": "Проект не найден"}), 404
+    return jsonify({"success": True, "name": name})
 
 @app.route("/add_label", methods=['POST'])
 def add_label():
@@ -323,7 +408,8 @@ def add_label():
 def delete_label(label_id):
     if 'user_id' not in session: return redirect(url_for('login'))
     conn = db.get_db_connection()
-    conn.execute('DELETE FROM task_labels WHERE label_id = ?', (label_id,))
+    conn.execute('DELETE FROM task_labels WHERE label_id = ? AND task_id IN (SELECT id FROM tasks WHERE user_id = ?)',
+                 (label_id, session['user_id']))
     conn.execute('DELETE FROM labels WHERE id = ? AND user_id = ?', (label_id, session['user_id']))
     conn.commit(); conn.close()
     return redirect(request.referrer or url_for('index'))
@@ -337,6 +423,12 @@ def add_task():
     est_min = parse_time_to_minutes(est_val, est_unit)
 
     conn = db.get_db_connection()
+    if project_id:
+        project = conn.execute('SELECT 1 FROM projects WHERE id = ? AND user_id = ?',
+                               (project_id, session['user_id'])).fetchone()
+        if not project:
+            conn.close()
+            return "Проект не найден", 404
     conn.execute('''INSERT INTO tasks (user_id, project_id, title, priority, due_date, estimated_min) 
                     VALUES (?, ?, ?, ?, ?, ?)''', 
                  (session['user_id'], project_id, request.form['title'], 
@@ -349,7 +441,9 @@ def task_detail(task_id):
     if 'user_id' not in session: return redirect(url_for('login'))
     conn = db.get_db_connection()
     task = conn.execute('SELECT * FROM tasks WHERE id = ? AND user_id = ?', (task_id, session['user_id'])).fetchone()
-    if not task: return "Задача не найдена", 404
+    if not task:
+        conn.close()
+        return "Задача не найдена", 404
     
     subtasks = conn.execute('SELECT * FROM subtasks WHERE task_id = ?', (task_id,)).fetchall()
     sessions = conn.execute('SELECT * FROM sessions WHERE task_id = ? ORDER BY started_at DESC', (task_id,)).fetchall()
@@ -360,7 +454,7 @@ def task_detail(task_id):
     conn.close()
     
     total_seconds, is_active = get_task_seconds(task_id, sessions)
-    return render_template('task_detail.html', task=task, spent_str=f"{total_seconds // 60} мин {total_seconds % 60} сек", 
+    return render_template('task_detail.html', task=task, safe_description=clean_description(task['description']), spent_str=f"{total_seconds // 60} мин {total_seconds % 60} сек",
                            is_active=is_active, subtasks=subtasks, projects=projects, sessions=sessions,
                            all_labels=all_labels, task_label_ids=task_label_ids)
 
@@ -371,13 +465,31 @@ def update_task(task_id):
     est_unit = request.form.get('time_unit', 'min')
     est_min = parse_time_to_minutes(est_val, est_unit)
     conn = db.get_db_connection()
+    task = conn.execute('SELECT id FROM tasks WHERE id = ? AND user_id = ?',
+                        (task_id, session['user_id'])).fetchone()
+    if not task:
+        conn.close()
+        return "Задача не найдена", 404
+    project_id = request.form.get('project_id') or None
+    if project_id and not conn.execute('SELECT 1 FROM projects WHERE id = ? AND user_id = ?',
+                                      (project_id, session['user_id'])).fetchone():
+        conn.close()
+        return "Проект не найден", 404
+    label_ids = set(request.form.getlist('labels'))
+    if label_ids:
+        placeholders = ','.join('?' for _ in label_ids)
+        owned_labels = conn.execute(f'SELECT id FROM labels WHERE user_id = ? AND id IN ({placeholders})',
+                                    [session['user_id'], *label_ids]).fetchall()
+        if len(owned_labels) != len(label_ids):
+            conn.close()
+            return "Тег не найден", 404
     conn.execute('''UPDATE tasks SET title=?, description=?, project_id=?, priority=?, due_date=?, estimated_min=?, recurrence=? 
                     WHERE id=? AND user_id=?''', 
-                 (request.form['title'], request.form['description'], request.form['project_id'], 
+                 (request.form['title'], clean_description(request.form.get('description', '')), project_id,
                   request.form['priority'], request.form['due_date'], est_min, 
                   request.form.get('recurrence', 'none'), task_id, session['user_id']))
     conn.execute('DELETE FROM task_labels WHERE task_id = ?', (task_id,))
-    for lbl_id in request.form.getlist('labels'):
+    for lbl_id in label_ids:
         conn.execute('INSERT INTO task_labels (task_id, label_id) VALUES (?, ?)', (task_id, lbl_id))
     conn.commit(); conn.close()
     return redirect(url_for('task_detail', task_id=task_id))
@@ -385,9 +497,16 @@ def update_task(task_id):
 @app.route("/api/move_task/<int:task_id>/<string:new_status>", methods=['POST'])
 def api_move_task(task_id, new_status):
     if 'user_id' not in session: return jsonify({"error": "Unauthorized"}), 401
+    if new_status not in ALLOWED_STATUSES:
+        return jsonify({"error": "Некорректный статус"}), 400
     conn = db.get_db_connection()
-    task = conn.execute('SELECT * FROM tasks WHERE id = ?', (task_id,)).fetchone()
-    conn.execute('UPDATE tasks SET status = ? WHERE id = ? AND user_id = ?', (new_status, task_id, session['user_id']))
+    task = conn.execute('SELECT * FROM tasks WHERE id = ? AND user_id = ?',
+                        (task_id, session['user_id'])).fetchone()
+    if not task:
+        conn.close()
+        return jsonify({"error": "Задача не найдена"}), 404
+    conn.execute('UPDATE tasks SET status = ? WHERE id = ? AND user_id = ?',
+                 (new_status, task_id, session['user_id']))
     if new_status == 'done' and task['recurrence'] != 'none' and task['status'] != 'done':
         new_date = datetime.date.today()
         if task['due_date']: new_date = datetime.datetime.strptime(task['due_date'], '%Y-%m-%d').date()
@@ -427,6 +546,13 @@ def api_gantt_tasks():
 def api_add_label_to_task(task_id, label_id):
     if 'user_id' not in session: return jsonify({"error": "Unauthorized"}), 401
     conn = db.get_db_connection()
+    owns_task = conn.execute('SELECT 1 FROM tasks WHERE id = ? AND user_id = ?',
+                             (task_id, session['user_id'])).fetchone()
+    owns_label = conn.execute('SELECT 1 FROM labels WHERE id = ? AND user_id = ?',
+                              (label_id, session['user_id'])).fetchone()
+    if not owns_task or not owns_label:
+        conn.close()
+        return jsonify({"error": "Задача или тег не найдены"}), 404
     exists = conn.execute('SELECT 1 FROM task_labels WHERE task_id = ? AND label_id = ?', (task_id, label_id)).fetchone()
     if not exists:
         conn.execute('INSERT INTO task_labels (task_id, label_id) VALUES (?, ?)', (task_id, label_id))
@@ -438,7 +564,10 @@ def api_add_label_to_task(task_id, label_id):
 def api_remove_label_from_task(task_id, label_id):
     if 'user_id' not in session: return jsonify({"error": "Unauthorized"}), 401
     conn = db.get_db_connection()
-    conn.execute('DELETE FROM task_labels WHERE task_id = ? AND label_id = ?', (task_id, label_id))
+    conn.execute('''DELETE FROM task_labels WHERE task_id = ? AND label_id = ?
+                    AND task_id IN (SELECT id FROM tasks WHERE user_id = ?)
+                    AND label_id IN (SELECT id FROM labels WHERE user_id = ?)''',
+                 (task_id, label_id, session['user_id'], session['user_id']))
     conn.commit(); conn.close()
     return jsonify({"success": True})
 
@@ -462,9 +591,17 @@ def restore_task(task_id):
 def permanent_delete(task_id):
     if 'user_id' not in session: return redirect(url_for('login'))
     conn = db.get_db_connection()
-    conn.execute('DELETE FROM subtasks WHERE task_id = ?', (task_id,))
-    conn.execute('DELETE FROM sessions WHERE task_id = ?', (task_id,))
-    conn.execute('DELETE FROM task_labels WHERE task_id = ?', (task_id,))
+    owned_task = conn.execute('SELECT 1 FROM tasks WHERE id = ? AND user_id = ?',
+                              (task_id, session['user_id'])).fetchone()
+    if not owned_task:
+        conn.close()
+        return "Задача не найдена", 404
+    conn.execute('DELETE FROM subtasks WHERE task_id = ? AND task_id IN (SELECT id FROM tasks WHERE user_id = ?)',
+                 (task_id, session['user_id']))
+    conn.execute('DELETE FROM sessions WHERE task_id = ? AND task_id IN (SELECT id FROM tasks WHERE user_id = ?)',
+                 (task_id, session['user_id']))
+    conn.execute('DELETE FROM task_labels WHERE task_id = ? AND task_id IN (SELECT id FROM tasks WHERE user_id = ?)',
+                 (task_id, session['user_id']))
     conn.execute('DELETE FROM tasks WHERE id = ? AND user_id = ?', (task_id, session['user_id']))
     conn.commit(); conn.close()
     return redirect(url_for('trash'))
@@ -473,6 +610,10 @@ def permanent_delete(task_id):
 def add_subtask(task_id):
     if 'user_id' not in session: return redirect(url_for('login'))
     conn = db.get_db_connection()
+    if not conn.execute('SELECT 1 FROM tasks WHERE id = ? AND user_id = ?',
+                        (task_id, session['user_id'])).fetchone():
+        conn.close()
+        return "Задача не найдена", 404
     conn.execute('INSERT INTO subtasks (task_id, title) VALUES (?, ?)', (task_id, request.form['subtask_title']))
     conn.commit(); conn.close()
     return redirect(url_for('task_detail', task_id=task_id))
@@ -481,7 +622,9 @@ def add_subtask(task_id):
 def toggle_subtask(subtask_id, task_id):
     if 'user_id' not in session: return redirect(url_for('login'))
     conn = db.get_db_connection()
-    conn.execute('UPDATE subtasks SET is_done = 1 - is_done WHERE id = ?', (subtask_id,))
+    conn.execute('''UPDATE subtasks SET is_done = 1 - is_done WHERE id = ? AND task_id = ?
+                    AND task_id IN (SELECT id FROM tasks WHERE user_id = ?)''',
+                 (subtask_id, task_id, session['user_id']))
     conn.commit(); conn.close()
     return redirect(url_for('task_detail', task_id=task_id))
 
@@ -489,7 +632,9 @@ def toggle_subtask(subtask_id, task_id):
 def delete_subtask(subtask_id, task_id):
     if 'user_id' not in session: return redirect(url_for('login'))
     conn = db.get_db_connection()
-    conn.execute('DELETE FROM subtasks WHERE id = ?', (subtask_id,))
+    conn.execute('''DELETE FROM subtasks WHERE id = ? AND task_id = ?
+                    AND task_id IN (SELECT id FROM tasks WHERE user_id = ?)''',
+                 (subtask_id, task_id, session['user_id']))
     conn.commit(); conn.close()
     return redirect(url_for('task_detail', task_id=task_id))
 
@@ -497,7 +642,7 @@ def delete_subtask(subtask_id, task_id):
 def add_manual_time(task_id):
     if 'user_id' not in session: return redirect(url_for('login'))
     val = int(request.form.get('minutes', 0))
-    unit = request.form.get('time_unit', 'min')
+    unit = request.form.get('manual_time_unit', 'min')
     mins = parse_time_to_minutes(val, unit)
     conn = db.get_db_connection()
     conn.execute('UPDATE tasks SET manual_minutes = manual_minutes + ? WHERE id = ? AND user_id = ?', (mins, task_id, session['user_id']))
@@ -508,8 +653,14 @@ def add_manual_time(task_id):
 def start_task(task_id):
     if 'user_id' not in session: return redirect(url_for('login'))
     conn = db.get_db_connection()
+    task = conn.execute('SELECT 1 FROM tasks WHERE id = ? AND user_id = ? AND is_deleted = 0',
+                        (task_id, session['user_id'])).fetchone()
+    if not task:
+        conn.close()
+        return "Задача не найдена", 404
     now = datetime.datetime.now().isoformat()
-    conn.execute("UPDATE sessions SET ended_at = ? WHERE ended_at IS NULL", (now,))
+    conn.execute('''UPDATE sessions SET ended_at = ? WHERE ended_at IS NULL
+                    AND task_id IN (SELECT id FROM tasks WHERE user_id = ?)''', (now, session['user_id']))
     conn.execute("INSERT INTO sessions (task_id, started_at) VALUES (?, ?)", (task_id, now))
     conn.execute("UPDATE tasks SET status = 'in_progress' WHERE id = ? AND status = 'todo'", (task_id,))
     conn.commit(); conn.close()
@@ -519,7 +670,9 @@ def start_task(task_id):
 def stop_task():
     if 'user_id' not in session: return redirect(url_for('login'))
     conn = db.get_db_connection()
-    conn.execute("UPDATE sessions SET ended_at = ? WHERE ended_at IS NULL", (datetime.datetime.now().isoformat(),))
+    conn.execute('''UPDATE sessions SET ended_at = ? WHERE ended_at IS NULL
+                    AND task_id IN (SELECT id FROM tasks WHERE user_id = ?)''',
+                 (datetime.datetime.now().isoformat(), session['user_id']))
     conn.commit(); conn.close()
     return redirect(request.referrer or url_for('index'))
 
@@ -529,7 +682,8 @@ def report():
     conn = db.get_db_connection()
     tasks = conn.execute('SELECT * FROM tasks WHERE user_id = ? AND is_deleted = 0', (session['user_id'],)).fetchall()
     projects = conn.execute('SELECT * FROM projects WHERE user_id = ?', (session['user_id'],)).fetchall()
-    all_sessions = conn.execute('SELECT * FROM sessions').fetchall()
+    all_sessions = conn.execute('''SELECT s.* FROM sessions s JOIN tasks t ON s.task_id = t.id
+                                   WHERE t.user_id = ?''', (session['user_id'],)).fetchall()
     report_data, project_stats = [], {}
     total_est_all, total_spent_all = 0, 0
     for task in tasks:
@@ -546,8 +700,11 @@ def report():
 
 @app.route("/admin")
 def admin_panel():
-    if not session.get('is_admin'): return "Доступ запрещен", 403
     conn = db.get_db_connection()
+    current_user = conn.execute('SELECT is_admin FROM users WHERE id = ?', (session.get('user_id'),)).fetchone()
+    if not current_user or not current_user['is_admin']:
+        conn.close()
+        return "Доступ запрещен", 403
     users = conn.execute('SELECT id, username, is_admin, (SELECT COUNT(*) FROM tasks WHERE tasks.user_id = users.id AND is_deleted=0) as task_count FROM users').fetchall()
     total_users = len(users)
     total_tasks = conn.execute('SELECT COUNT(*) FROM tasks WHERE is_deleted = 0').fetchone()[0]
