@@ -14,7 +14,7 @@ app = Flask(__name__)
 app.secret_key = os.environ.get('SECRET_KEY', 'super_secret_key_123')
 app.config['ADMIN_USERNAME'] = os.environ.get('ADMIN_USERNAME', '').strip()
 app.config['APP_TIMEZONE'] = os.environ.get('APP_TIMEZONE', 'Europe/Moscow')
-app.config['BOT_API_SECRET'] = os.environ.get('BOT_API_SECRET', os.environ.get('BOT_TOKEN', '')).strip()
+app.config['BOT_API_SECRET'] = os.environ.get('BOT_TOKEN', '').strip()
 
 ALLOWED_STATUSES = {'todo', 'in_progress', 'review', 'done'}
 DESCRIPTION_TAGS = {
@@ -79,6 +79,33 @@ def parse_app_datetime(value):
     if parsed.tzinfo is not None:
         parsed = parsed.astimezone(app_timezone()).replace(tzinfo=None)
     return parsed
+
+def sync_due_date_notifications(conn, user_id=None):
+    """Create today's deadline notifications even when only the bot is polling."""
+    today = app_now().date().isoformat()
+    query = '''SELECT user_id, title FROM tasks
+               WHERE due_date = ? AND status != 'done' AND is_deleted = 0'''
+    params = [today]
+    if user_id is not None:
+        query += ' AND user_id = ?'
+        params.append(user_id)
+    for task in conn.execute(query, params).fetchall():
+        message = f"Срок задачи '{task['title']}' истекает сегодня!"
+        exists = conn.execute('''SELECT 1 FROM notifications
+                                 WHERE user_id = ? AND message = ? AND created_at LIKE ?''',
+                              (task['user_id'], message, today + '%')).fetchone()
+        if not exists:
+            conn.execute('''INSERT INTO notifications
+                            (user_id, message, created_at, telegram_reminder, telegram_sent)
+                            VALUES (?, ?, ?, 1, 0)''',
+                         (task['user_id'], message, app_now().isoformat(timespec='minutes')))
+        else:
+            # A browser may have created this notice before the bot was enabled.
+            conn.execute('''UPDATE notifications SET telegram_reminder = 1
+                            WHERE user_id = ? AND message = ? AND created_at LIKE ?
+                              AND telegram_sent = 0''',
+                         (task['user_id'], message, today + '%'))
+    conn.commit()
 
 def bot_api_allowed():
     configured_secret = app.config['BOT_API_SECRET']
@@ -289,7 +316,9 @@ def api_add_reminder():
     if len(text) > 500:
         return jsonify({"success": False, "error": "Текст должен быть не длиннее 500 символов"}), 400
     conn = db.get_db_connection()
-    conn.execute('INSERT INTO notifications (user_id, message, created_at, remind_at) VALUES (?, ?, ?, ?)', 
+    conn.execute('''INSERT INTO notifications
+                    (user_id, message, created_at, remind_at, telegram_reminder, telegram_sent)
+                    VALUES (?, ?, ?, ?, 1, 0)''',
                  (session['user_id'], text, app_now().isoformat(timespec='minutes'), remind_at.isoformat(timespec='minutes')))
     conn.commit(); conn.close()
     return jsonify({"success": True})
@@ -322,35 +351,40 @@ def bot_add_reminder():
     conn.commit(); conn.close()
     return jsonify({"success": True, "remind_at": remind_at.isoformat(timespec='minutes')})
 
+@app.route("/api/bot/due_notifications", methods=['POST'])
 @app.route("/api/bot/due_reminders", methods=['POST'])
-def bot_due_reminders():
+def bot_due_notifications():
     allowed, error = bot_api_allowed()
     if not allowed:
         return error
     conn = db.get_db_connection()
-    due = conn.execute('''SELECT n.id, n.message, n.remind_at, u.telegram_id
+    sync_due_date_notifications(conn)
+    due = conn.execute('''SELECT n.id, n.message, n.remind_at, n.created_at, u.telegram_id
                           FROM notifications n JOIN users u ON u.id = n.user_id
                           WHERE n.telegram_reminder = 1 AND n.telegram_sent = 0
-                            AND n.remind_at <= ? AND u.telegram_id IS NOT NULL
-                          ORDER BY n.remind_at LIMIT 50''',
+                            AND (n.remind_at IS NULL OR n.remind_at <= ?)
+                            AND u.telegram_id IS NOT NULL
+                          ORDER BY COALESCE(n.remind_at, n.created_at) LIMIT 50''',
                        (app_now().isoformat(timespec='minutes'),)).fetchall()
     conn.close()
     return jsonify([dict(row) for row in due])
 
+@app.route("/api/bot/mark_notification_sent", methods=['POST'])
 @app.route("/api/bot/mark_reminder_sent", methods=['POST'])
-def bot_mark_reminder_sent():
+def bot_mark_notification_sent():
     allowed, error = bot_api_allowed()
     if not allowed:
         return error
     data = request.get_json(silent=True) or {}
-    tg_id, reminder_id = data.get('tg_id'), data.get('reminder_id')
-    if not tg_id or not reminder_id:
+    tg_id = data.get('tg_id')
+    notification_id = data.get('notification_id', data.get('reminder_id'))
+    if not tg_id or not notification_id:
         return jsonify({"success": False, "error": "Missing data"}), 400
     conn = db.get_db_connection()
     cur = conn.execute('''UPDATE notifications SET telegram_sent = 1
                           WHERE id = ? AND telegram_reminder = 1 AND user_id =
                             (SELECT id FROM users WHERE telegram_id = ?)''',
-                       (reminder_id, tg_id))
+                       (notification_id, tg_id))
     conn.commit(); conn.close()
     return jsonify({"success": cur.rowcount > 0})
 
@@ -375,14 +409,7 @@ def index():
     conn = db.get_db_connection()
     user = conn.execute('SELECT * FROM users WHERE id = ?', (session['user_id'],)).fetchone()
     
-    today = datetime.date.today().isoformat()
-    tasks_today = conn.execute('SELECT id, title, due_date FROM tasks WHERE user_id = ? AND due_date = ? AND status != "done" AND is_deleted = 0', (session['user_id'], today)).fetchall()
-    for t in tasks_today:
-        check_msg = f"Срок задачи '{t['title']}' истекает сегодня!"
-        exists = conn.execute("SELECT 1 FROM notifications WHERE user_id = ? AND message = ? AND created_at LIKE ?", (session['user_id'], check_msg, today + "%")).fetchone()
-        if not exists:
-            conn.execute("INSERT INTO notifications (user_id, message, created_at) VALUES (?, ?, ?)", (session['user_id'], check_msg, datetime.datetime.now().isoformat()))
-            conn.commit()
+    sync_due_date_notifications(conn, session['user_id'])
 
     projects = conn.execute('SELECT * FROM projects WHERE user_id = ?', (session['user_id'],)).fetchall()
     if not projects:
@@ -405,26 +432,58 @@ def index():
     query += ' ORDER BY id DESC'
     
     tasks = conn.execute(query, params).fetchall()
-    all_sessions = conn.execute('''SELECT s.* FROM sessions s JOIN tasks t ON s.task_id = t.id
-                                   WHERE t.user_id = ?''', (session['user_id'],)).fetchall()
+    session_task_query = 'SELECT id FROM tasks WHERE user_id = ? AND is_deleted = 0'
+    session_params = [session['user_id']]
+    if project_id:
+        session_task_query += ' AND project_id = ?'
+        session_params.append(project_id)
+    if label_id:
+        session_task_query += ' AND id IN (SELECT task_id FROM task_labels WHERE label_id = ?)'
+        session_params.append(label_id)
+    if search_query:
+        session_task_query += ' AND (title LIKE ? OR description LIKE ?)'
+        session_params.extend([f'%{search_query}%', f'%{search_query}%'])
+    all_sessions = conn.execute(f'''SELECT s.* FROM sessions s
+                                   JOIN ({session_task_query}) visible_tasks ON visible_tasks.id = s.task_id''',
+                                session_params).fetchall()
     labels = conn.execute('SELECT * FROM labels WHERE user_id = ?', (session['user_id'],)).fetchall()
-    all_subtasks = conn.execute('SELECT s.* FROM subtasks s JOIN tasks t ON s.task_id = t.id WHERE t.user_id = ?', (session['user_id'],)).fetchall()
-    all_task_labels = conn.execute('''SELECT tl.task_id, l.* FROM task_labels tl
+    all_subtasks = conn.execute(f'''SELECT s.* FROM subtasks s
+                                    JOIN ({session_task_query}) visible_tasks ON visible_tasks.id = s.task_id''',
+                                session_params).fetchall()
+    all_task_labels = conn.execute(f'''SELECT tl.task_id, l.* FROM task_labels tl
                                       JOIN labels l ON tl.label_id = l.id
-                                      JOIN tasks t ON tl.task_id = t.id
-                                      WHERE t.user_id = ? AND l.user_id = ?''',
-                                   (session['user_id'], session['user_id'])).fetchall()
+                                      JOIN ({session_task_query}) visible_tasks ON visible_tasks.id = tl.task_id
+                                      WHERE l.user_id = ?''',
+                                   [*session_params, session['user_id']]).fetchall()
     
     subtasks_dict = {}
     for s in all_subtasks: subtasks_dict.setdefault(s['task_id'], []).append(s)
     labels_dict = {}
     for l in all_task_labels: labels_dict.setdefault(l['task_id'], []).append(l)
+
+    # Build these aggregates in one pass instead of rescanning every timer
+    # session and issuing a subtask query once for each task on the board.
+    timer_totals = {}
+    timer_now = datetime.datetime.now()
+    for timer_session in all_sessions:
+        start = datetime.datetime.fromisoformat(timer_session['started_at'])
+        task_total, task_active = timer_totals.get(timer_session['task_id'], (0, False))
+        if timer_session['ended_at']:
+            end = datetime.datetime.fromisoformat(timer_session['ended_at'])
+            task_total += int((end - start).total_seconds())
+        else:
+            task_total += int((timer_now - start).total_seconds())
+            task_active = True
+        timer_totals[timer_session['task_id']] = (task_total, task_active)
     
     processed_tasks = []
     stats = {'total': len(tasks), 'in_progress': 0, 'done': 0, 'overdue': 0}
     
     for task in tasks:
-        total_seconds, is_active = get_task_seconds(task['id'], all_sessions)
+        total_seconds, is_active = timer_totals.get(task['id'], (0, False))
+        task_subtasks = subtasks_dict.get(task['id'], [])
+        progress = (int(sum(1 for subtask in task_subtasks if subtask['is_done']) / len(task_subtasks) * 100)
+                    if task_subtasks else None)
         is_overdue = False
         if task['due_date'] and task['status'] != 'done' and task['due_date'] < today: is_overdue = True
         if task['status'] == 'in_progress': stats['in_progress'] += 1
@@ -435,9 +494,10 @@ def index():
             'id': task['id'], 'title': task['title'], 'estimated_min': task['estimated_min'],
             'project_id': task['project_id'], 'priority': task['priority'], 'due_date': task['due_date'],
             'is_overdue': is_overdue, 'total_seconds': total_seconds, 'is_active': is_active,
-            'manual_minutes': task['manual_minutes'], 'progress': get_task_progress(task['id'], conn),
-            'status': task['status'], 'description': task['description'], 
-            'labels': labels_dict.get(task['id'], []), 'subtasks': subtasks_dict.get(task['id'], [])
+            'manual_minutes': task['manual_minutes'],
+            'status': task['status'], 'description': task['description'],
+            'labels': labels_dict.get(task['id'], []), 'subtasks': task_subtasks,
+            'progress': progress
         })
     conn.close()
     

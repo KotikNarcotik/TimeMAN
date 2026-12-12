@@ -61,8 +61,11 @@
         .dot-red { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
         .dot-yellow { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
         .dot-green { width: 8px; height: 8px; border-radius: 50%; background: #10b981; }
+        .task-clock-dock { position: fixed; right: 20px; bottom: 20px; z-index: 9999; width: max-content; max-width: calc(100vw - 40px); }
+        .task-clock-dock .clock-widget { width: max-content; max-width: 100%; box-sizing: border-box; white-space: nowrap; }
         @media (max-width: 900px) { .task-layout { grid-template-columns: minmax(0, 1fr); } }
         @media (max-width: 420px) { .manual-time-row { grid-template-columns: minmax(0, 1fr) 64px 38px; gap: 5px; } }
+        @media (max-width: 600px) { .task-clock-dock { right: 12px; bottom: 12px; max-width: calc(100vw - 24px); } .task-clock-dock .clock-widget { padding: 8px 12px; font-size: 14px; } }
     </style>
 </head>
 <body class="app-body" style="display: block; padding: 30px; background: var(--bg-color); overflow: auto;">
@@ -257,8 +260,10 @@
         </form>
     </div>
 
-    <div class="clock-widget glass-panel" id="clock">
-        <i class="ph ph-clock"></i> <span id="clock-time">00:00:00</span>
+    <div class="task-clock-dock">
+        <div class="clock-widget glass-panel" id="clock">
+            <i class="ph ph-clock"></i> <span id="clock-time">00:00:00</span>
+        </div>
     </div>
 
     <script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>

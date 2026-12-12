@@ -10,7 +10,7 @@ from telebot import types
 
 BOT_TOKEN = os.environ.get('BOT_TOKEN', '').strip()
 SITE_URL = os.environ.get('SITE_URL', 'https://kotiknarcotik.pythonanywhere.com').rstrip('/')
-BOT_API_SECRET = os.environ.get('BOT_API_SECRET', BOT_TOKEN).strip()
+BOT_API_SECRET = BOT_TOKEN
 
 if not BOT_TOKEN:
     raise RuntimeError('Set BOT_TOKEN in the environment before starting the bot.')
@@ -25,6 +25,11 @@ def main_keyboard():
     keyboard.row('➕ Добавить задачу', '👤 Мой профиль')
     keyboard.row('⏰ Напоминание')
     return keyboard
+
+
+def normalize_button_text(value):
+    """Ignore whitespace and emoji presentation selectors in Telegram button text."""
+    return ''.join((value or '').split()).replace('\ufe0e', '').replace('\ufe0f', '')
 
 
 def menu_buttons():
@@ -88,6 +93,7 @@ def prompt_for_reminder(chat_id):
 
 def show_profile(chat_id, tg_id):
     try:
+        bot.send_chat_action(chat_id, 'typing')
         bot.send_message(chat_id, profile_text(tg_id), reply_markup=main_keyboard())
     except (requests.RequestException, ValueError) as error:
         print(f'Profile request failed: {error}')
@@ -97,22 +103,28 @@ def show_profile(chat_id, tg_id):
 def deliver_due_reminders():
     while True:
         try:
-            reminders = post_api('/api/bot/due_reminders', {})
-            if not isinstance(reminders, list):
-                raise RuntimeError(reminders.get('error', 'Invalid reminder response'))
-            for reminder in reminders:
+            notifications = post_api('/api/bot/due_notifications', {})
+            if not isinstance(notifications, list):
+                raise RuntimeError(notifications.get('error', 'Invalid notification response'))
+            for notification in notifications:
                 try:
-                    reminder_time = datetime.datetime.fromisoformat(reminder['remind_at']).strftime('%d.%m.%Y %H:%M')
-                    bot.send_message(
-                        reminder['telegram_id'],
-                        f"⏰ Напоминание · {reminder_time}\n{reminder['message']}",
-                    )
-                    post_api('/api/bot/mark_reminder_sent', {
-                        'tg_id': reminder['telegram_id'],
-                        'reminder_id': reminder['id'],
+                    if notification.get('remind_at'):
+                        scheduled_at = datetime.datetime.fromisoformat(notification['remind_at'])
+                        notification_text = (
+                            f"⏰ Напоминание · {scheduled_at.strftime('%d.%m.%Y %H:%M')}\n"
+                            f"{notification['message']}"
+                        )
+                    else:
+                        notification_text = f"🔔 Уведомление TimeMAN\n{notification['message']}"
+                    bot.send_message(notification['telegram_id'], notification_text)
+                    acknowledged = post_api('/api/bot/mark_notification_sent', {
+                        'tg_id': notification['telegram_id'],
+                        'notification_id': notification['id'],
                     })
+                    if not acknowledged.get('success'):
+                        print(f"Could not acknowledge notification {notification.get('id')}: {acknowledged}")
                 except (KeyError, ValueError, telebot.apihelper.ApiException, requests.RequestException) as error:
-                    print(f"Could not deliver reminder {reminder.get('id')}: {error}")
+                    print(f"Could not deliver notification {notification.get('id')}: {error}")
         except (requests.RequestException, ValueError, RuntimeError) as error:
             print(f'Reminder polling failed: {error}')
         time.sleep(20)
@@ -156,24 +168,24 @@ def cancel(message):
     bot.reply_to(message, 'Действие отменено.', reply_markup=main_keyboard())
 
 
-@bot.message_handler(func=lambda message: message.text == '👤 Мой профиль')
+@bot.message_handler(func=lambda message: normalize_button_text(message.text) == normalize_button_text('👤 Мой профиль'))
 def show_profile_button(message):
     show_profile(message.chat.id, message.from_user.id)
 
 
-@bot.message_handler(func=lambda message: message.text == '➕ Добавить задачу')
+@bot.message_handler(func=lambda message: normalize_button_text(message.text) == normalize_button_text('➕ Добавить задачу'))
 def add_task_button(message):
     prompt_for_task(message.chat.id)
 
 
-@bot.message_handler(func=lambda message: message.text == '⏰ Напоминание')
+@bot.message_handler(func=lambda message: normalize_button_text(message.text) == normalize_button_text('⏰ Напоминание'))
 def reminder_button(message):
     prompt_for_reminder(message.chat.id)
 
 
 @bot.callback_query_handler(func=lambda call: call.data in {'menu:task', 'menu:profile', 'menu:reminder'})
 def menu_callback(call):
-    bot.answer_callback_query(call.id)
+    bot.answer_callback_query(call.id, text='Открываю…')
     if call.data == 'menu:task':
         prompt_for_task(call.message.chat.id)
     elif call.data == 'menu:reminder':
@@ -191,6 +203,7 @@ def handle_text(message):
     if message.chat.id in pending_reminder:
         pending_reminder.discard(message.chat.id)
         try:
+            bot.send_chat_action(message.chat.id, 'typing')
             reminder_text, separator, time_text = text.rpartition('|')
             if not separator or not reminder_text.strip():
                 raise ValueError('Ожидается формат: текст | ДД.ММ.ГГГГ ЧЧ:ММ')
@@ -216,6 +229,7 @@ def handle_text(message):
 
     pending_task.discard(message.chat.id)
     try:
+        bot.send_chat_action(message.chat.id, 'typing')
         data = post_api('/api/bot/add_task', {'tg_id': message.from_user.id, 'text': text})
         if data.get('success'):
             estimate = data.get('estimated_min', 0)
