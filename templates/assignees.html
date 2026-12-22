@@ -1,0 +1,12 @@
+<div class="people-picker" data-people>
+    <div class="people-selected"></div>
+    <input type="search" placeholder="Назначить ответственного" aria-label="Назначить ответственного" autocomplete="off" aria-expanded="false" {% if editing %}form="assign-form"{% endif %}>
+    <div class="people-options tm-menu" hidden>
+        {% for member in people %}
+        <label><input type="checkbox" name="assignee_id" value="{{ member['id'] }}" {% if editing %}form="assign-form" {% if member['id'] in assigned %}checked{% endif %}{% endif %}>
+            <span>{{ member['username'] }}</span></label>
+        {% endfor %}
+        <small hidden>Ник не найден</small>
+    </div>
+    {% if editing %}<button type="submit" class="btn-secondary" form="assign-form">Применить</button>{% endif %}
+</div>

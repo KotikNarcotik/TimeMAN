@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ project['name'] }} — TimeMAN</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='polar2') }}">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
+</head>
+<body class="app-body team-page-body">
+    <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
+    <main class="team-page team-workspace" style="--team-accent: {{ project['color'] }};">
+        <header class="team-page-header team-project-header">
+            <a href="/?project_id={{ project['id'] }}" class="btn-secondary team-back"><i class="ph ph-arrow-left"></i> К проекту</a>
+            <div class="team-project-title"><span class="team-project-mark"></span><div><span class="eyebrow">НАСТРОЙКИ ПРОЕКТА</span><h1>{{ project['name'] }}</h1></div></div>
+            <span class="team-member-count"><i class="ph ph-users-three"></i> {{ members|length }}</span>
+        </header>
+        {% with messages = get_flashed_messages() %}{% for message in messages %}<div class="team-alert"><i class="ph ph-info"></i>{{ message }}</div>{% endfor %}{% endwith %}
+
+
+        <nav class="tm-tabs settings-tabs glass-panel" aria-label="Настройки проекта">
+            <a href="#project"><i class="ph ph-sliders-horizontal"></i>Проект</a>
+            <a href="#members"><i class="ph ph-users-three"></i>Участники и роли</a>
+            <a href="#team-labels"><i class="ph ph-tag"></i>Теги</a>
+        </nav>
+        <div id="project" data-pane>
+            {% if is_owner %}
+            <article class="glass-panel team-panel">
+                <div class="team-section-heading"><span class="team-section-icon"><i class="ph ph-pencil-simple"></i></span><div><h2>Название и цвет</h2><p>Обновится у всех участников.</p></div></div>
+                <form method="POST" action="/team/{{ project['id'] }}/rename" class="team-form-row">
+                    <input name="project_name" type="text" maxlength="80" value="{{ project['name'] }}" required>
+                    <div class="team-color-swatches">
+                        {% for color in palette %}
+                        <label class="team-color-choice" style="--swatch:{{ color }}"><input type="radio" name="project_color" value="{{ color }}" aria-label="{{ color }}" {% if project.color == color %}checked{% endif %}><span></span></label>
+                        {% endfor %}
+                    </div>
+                    <button class="btn-primary" type="submit">Сохранить</button>
+                </form>
+            </article>
+            {% else %}
+            <article class="glass-panel team-panel">Твоя роль в проекте — <strong>{{ project.role_name }}</strong></article>
+            {% endif %}
+            <a class="team-label-settings-link" href="/?project_id={{ project.id }}#chat-{{ project.id }}"><i class="ph ph-chat-circle-dots"></i> Открыть чат проекта</a>
+        {% if is_owner %}{% include 'options.html' %}{% endif %}
+        <details class="glass-panel team-panel event-log">
+            <summary><i class="ph ph-clock-counter-clockwise"></i> Журнал действий</summary>
+            <div>{% for event in events %}
+                <article><time>{{ event.created }}</time><strong>{{ event.actor }}</strong><span>{{ event.action }}</span></article>
+            {% else %}<p>Событий пока нет</p>{% endfor %}</div>
+        </details>
+        {% if is_owner %}
+        <section class="team-danger-zone">
+            <div><strong>Архив проекта</strong><p>Проект и его задачи можно будет восстановить из архива.</p></div>
+            <form method="POST" action="/team/{{ project['id'] }}/archive" data-confirm-message="Переместить проект в архив?">
+                <button type="submit" class="btn-secondary"><i class="ph ph-archive-box"></i> В архив</button>
+            </form>
+        </section>
+        {% if members|length > 1 %}
+        <section class="team-danger-zone">
+            <div><strong>Передать владение и выйти</strong><p>Выбери нового владельца; после передачи ты покинешь проект.</p></div>
+            <form method="POST" action="/team/{{ project['id'] }}/leave" class="team-transfer-form" data-confirm-message="Передать владение выбранному участнику и выйти?">
+                <select name="new_owner_id" required><option value="">Новый владелец</option>{% for member in members if member['role'] != 'owner' %}<option value="{{ member['id'] }}">{{ member['username'] }}</option>{% endfor %}</select>
+                <button type="submit" class="btn-danger">Передать и выйти</button>
+            </form>
+        </section>
+        {% endif %}
+        {% elif members|length > 1 %}
+        <section class="team-danger-zone">
+            <div><strong>Выйти из проекта</strong><p>Тебя уберут из списка участников. Задачи команды останутся.</p></div>
+            <form method="POST" action="/team/{{ project['id'] }}/leave" data-confirm-message="Выйти из командного проекта?">
+                <button type="submit" class="btn-danger">Выйти</button>
+            </form>
+        </section>
+        {% endif %}
+        </div>
+        <div id="members" data-pane>
+            {% if can_invite %}
+            <article class="glass-panel team-panel">
+                <div class="team-section-heading"><span class="team-section-icon"><i class="ph ph-user-plus"></i></span><div><h2>Пригласить участника</h2><p>Нужен логин пользователя TimeMAN.</p></div></div>
+                <form method="POST" action="/team/{{ project['id'] }}/invite" class="team-form-row">
+                    <input name="username" type="text" placeholder="Например, alex" required>
+                    <button class="btn-primary" type="submit">Отправить</button>
+                </form>
+            </article>
+            {% endif %}
+        <section class="glass-panel team-panel">
+            <div class="team-section-heading"><span class="team-section-icon"><i class="ph ph-users-three"></i></span><div><h2>Участники</h2><p>Новые участники начинают с правами только на просмотр.</p></div></div>
+            <div class="team-member-list">
+                {% for member in members %}
+                <article class="team-member-card">
+                    <div class="team-member-info">
+                        <span class="team-avatar {% if member['role'] == 'owner' %}creator-avatar{% else %}assignee-avatar{% endif %}">{{ member['username'][:1]|upper }}</span>
+                        <div><strong>{{ member['username'] }}</strong><div class="team-role-caption">{{ member['role_name'] }}</div></div>
+                    </div>
+                    {% if member['role'] == 'owner' %}<span class="team-owner-pill"><i class="ph ph-crown"></i> Владелец</span>
+                    {% else %}
+                    {% if is_owner %}
+                    <form method="POST" action="/team/{{ project['id'] }}/member/{{ member['id'] }}/permissions" class="team-role-assignment">
+                        <label for="role-{{ member['id'] }}">Роль</label>
+                        <select id="role-{{ member['id'] }}" name="role_id">
+                            {% for role in roles %}<option value="{{ role['id'] }}" {% if role['name'] == member['role_name'] %}selected{% endif %}>{{ role['name'] }}</option>{% endfor %}
+                        </select>
+                        <button class="btn-secondary" type="submit">Применить</button>
+                    </form>
+                    {% else %}<span class="team-member-role-pill">{{ member['role_name'] }}</span>{% endif %}
+                    {% if (is_owner or project.can_mute) and member.id != session.user_id %}
+                    <details class="mute-tools">
+                        <summary title="Ограничить отправку сообщений"><i class="ph ph-microphone-slash"></i> {{ 'Мут активен' if member.muted_until > now else 'Мут' }}</summary>
+                        <form method="post" action="/team/{{ project.id }}/member/{{ member.id }}/mute">
+                            {% if member.muted_until > now %}<button name="duration" value="0" formnovalidate>Снять мут</button>{% endif %}
+                            {% for value, label in [(15,'15 мин'),(60,'1 час'),(1440,'24 часа'),(10080,'7 дней')] %}
+                            <button name="duration" value="{{ value }}" formnovalidate>{{ label }}</button>
+                            {% endfor %}
+                        </form>
+                        <form method="post" action="/team/{{ project.id }}/member/{{ member.id }}/mute">
+                            <input name="custom" type="number" min="1" max="525600" required placeholder="Минуты" aria-label="Своё время в минутах">
+                            <button name="duration" value="-1">Применить</button>
+                        </form>
+                    </details>
+                    {% endif %}
+                    {% if can_remove_members and member['id'] != session.get('user_id') %}<form method="POST" action="/team/{{ project['id'] }}/member/{{ member['id'] }}/remove" data-confirm-message="Удалить участника из проекта?">
+                        <button type="submit" class="btn-icon text-red" title="Удалить участника"><i class="ph ph-user-minus"></i></button>
+                    </form>{% endif %}
+                    {% endif %}
+                </article>
+                {% endfor %}
+            </div>
+        </section>
+
+        {% if is_owner %}
+        <section class="glass-panel team-panel">
+            <div class="team-section-heading"><span class="team-section-icon"><i class="ph ph-shield-check"></i></span><div><h2>Роли и права</h2><p>Выбери простые права и сохрани их как роль проекта.</p></div></div>
+            {% for role in roles %}
+            {% if role.is_default %}<p class="team-role-caption">{{ role.name }} · По умолчанию · Только просмотр задач</p>
+            {% else %}
+            <details class="flow-box">
+                <summary>{{ role.name }} · Изменить</summary>
+                {% include 'role_form.html' %}
+                <form method="post" action="/team/{{ project.id }}/roles/{{ role.id }}/delete" data-confirm-message="Удалить роль? Участники станут наблюдателями."><button class="btn-secondary text-red">Удалить роль</button></form>
+            </details>
+            {% endif %}
+            {% endfor %}
+            <details class="flow-box"><summary>＋ Создать роль</summary>
+                {% with role=none %}{% include 'role_form.html' %}{% endwith %}
+            </details>
+        </section>
+        {% endif %}
+        </div>
+        <section class="glass-panel team-panel" id="team-labels" data-pane>
+            <div class="team-section-heading"><span class="team-section-icon"><i class="ph ph-tag"></i></span><div><h2>Метки проекта</h2><p>Общий набор тегов только для этого командного проекта.</p></div></div>
+            {% if can_manage_labels %}
+            <form method="POST" action="/team/{{ project['id'] }}/labels" class="team-label-create">
+                <input name="label_name" type="text" maxlength="30" placeholder="Название метки" required>
+                <div class="custom-select team-label-color-select" aria-label="Цвет метки">
+                    <button class="custom-select-trigger team-label-color-trigger" type="button" aria-label="Выбрать цвет">
+                        <span class="color-trigger-circle" style="background:#ef4444"></span>
+                    </button>
+                    <div class="custom-select-options color-picker-options">
+                        <button class="color-swatch active" type="button" style="background:#ef4444" data-color="#ef4444" aria-label="Красный"></button>
+                        <button class="color-swatch" type="button" style="background:#f59e0b" data-color="#f59e0b" aria-label="Оранжевый"></button>
+                        <button class="color-swatch" type="button" style="background:#10b981" data-color="#10b981" aria-label="Зелёный"></button>
+                        <button class="color-swatch" type="button" style="background:#3b82f6" data-color="#3b82f6" aria-label="Синий"></button>
+                        <button class="color-swatch" type="button" style="background:#8b5cf6" data-color="#8b5cf6" aria-label="Фиолетовый"></button>
+                        <button class="color-swatch" type="button" style="background:#ec4899" data-color="#ec4899" aria-label="Розовый"></button>
+                        <button class="color-swatch" type="button" style="background:#06b6d4" data-color="#06b6d4" aria-label="Бирюзовый"></button>
+                        <button class="color-swatch" type="button" style="background:#f97316" data-color="#f97316" aria-label="Оранжевый 2"></button>
+                    </div>
+                    <input type="hidden" name="label_color" value="#ef4444">
+                </div>
+                <button class="btn-primary" type="submit"><i class="ph ph-plus"></i> Добавить метку</button>
+            </form>
+            {% elif not is_owner %}<div class="team-readonly-note"><i class="ph ph-lock-key"></i> Создавать и удалять метки могут участники с соответствующим правом.</div>
+            {% endif %}
+            <div class="team-label-list">
+                {% for label in team_labels %}
+                <span class="team-label-chip" style="--label-color: {{ label['color'] }};">{{ label['name'] }}
+                    {% if can_manage_labels %}<form method="POST" action="/team/{{ project['id'] }}/labels/{{ label['id'] }}/delete" data-confirm-message="Удалить метку из проекта?"><button type="submit" aria-label="Удалить метку">×</button></form>{% endif %}
+                </span>
+                {% else %}<div class="team-empty"><i class="ph ph-tag"></i><span>Командных меток пока нет.</span></div>{% endfor %}
+            </div>
+        </section>
+    </main>
+    <script src="{{ url_for('static', filename='team.js', v='motion1') }}"></script>
+</body>
+</html>

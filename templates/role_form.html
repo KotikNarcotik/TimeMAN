@@ -1,0 +1,19 @@
+<form method="post" action="/team/{{ project.id }}/roles" class="team-role-create flow-form">
+    {% if role %}<input type="hidden" name="id" value="{{ role.id }}">{% endif %}
+    <input name="role_name" type="text" required maxlength="40" placeholder="Название роли" value="{{ role.name if role else '' }}">
+    <span class="role-caption">Шаблон прав</span><div class="flow-line">{% for name, keys in presets.items() %}
+        <button type="button" class="btn-secondary" data-preset='{{ keys|tojson }}'>{{ name }}</button>
+    {% endfor %}</div>
+    <details {% if role %}open{% endif %}><summary><i class="ph ph-sliders-horizontal"></i> Настроить права</summary><div class="role-groups">
+        {% for group, options in groups.items() %}
+        <section><h4><i class="ph ph-{{ ['list-checks','users','shield-check','folder'][loop.index0] }}"></i>{{ group }}</h4>
+        <div class="team-role-permissions">
+            {% for key, title in options.items() if key != 'can_structure' or project.branches or project.dependencies %}
+            <label><input type="checkbox" name="{{ key }}" {% if role and role[key] %}checked{% endif %}><span>{{ title }}</span></label>
+            {% endfor %}
+        </div></section>
+        {% endfor %}
+        </div>
+    </details>
+    <button class="btn-primary">{{ 'Сохранить изменения' if role else 'Создать роль' }}</button>
+</form>

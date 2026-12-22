@@ -1,0 +1,11 @@
+{% for message in messages %}
+                <article class="team-message{% if message.mentioned %} mentioned{% endif %}" data-message="{{ message.id }}">
+                    <span class="team-avatar assignee-avatar">{{ message['username'][:1]|upper }}</span>
+                    <div class="team-message-body"><div class="team-message-meta"><strong>{{ message['username'] }}</strong><time>{{ message.created_at|replace('T', ' ') }}</time></div><p>{{ message.formatted }}</p></div>
+                    {% if is_owner or project.own_delete and message['user_id'] == session.get('user_id') %}
+                    <form method="POST" action="/team/{{ project['id'] }}/messages/{{ message['id'] }}/delete" data-confirm-message="Удалить это сообщение?">
+                        <button class="btn-icon text-red" type="submit" title="Удалить сообщение"><i class="ph ph-trash"></i></button>
+                    </form>
+                    {% endif %}
+                </article>
+{% endfor %}

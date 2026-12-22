@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Новый командный проект — TimeMAN</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='polar2') }}">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
+</head>
+<body class="app-body team-page-body">
+    <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
+    <main class="team-page team-workspace">
+        <header class="team-page-header team-project-header">
+            <a href="/" class="btn-secondary team-back"><i class="ph ph-arrow-left"></i> Назад</a>
+            <div class="team-project-title"><span class="team-project-mark"><i class="ph ph-users-three"></i></span><div><span class="eyebrow">НАСТРОЙКА ПРОЕКТА</span><h1>Новая команда</h1></div></div>
+            <span class="team-member-count">Шаг 1 из 1</span>
+        </header>
+        <form method="POST" class="glass-panel team-panel team-create-panel">
+            <div class="team-section-heading"><span class="team-section-icon"><i class="ph ph-kanban"></i></span><div><h2>Создай командный проект</h2><p>Позже пригласишь участников и назначишь им роли.</p></div></div>
+            <div class="team-form-field"><label for="team-name">Название проекта</label><input id="team-name" name="project_name" type="text" maxlength="80" required placeholder="Например, Поездка в Петербург"></div>
+            <fieldset class="team-color-picker">
+                <legend>Цвет проекта</legend>
+                <div class="team-color-swatches">
+                {% for color in team_color_palette %}
+                    <label class="team-color-choice" style="--swatch: {{ color }};" title="{{ color }}">
+                        <input type="radio" name="project_color" value="{{ color }}" {% if loop.first %}checked{% endif %}>
+                        <span></span>
+                    </label>
+                {% endfor %}
+                </div>
+            </fieldset>
+            <div class="team-create-note"><i class="ph ph-info"></i><span>Ты станешь владельцем. Новые участники по умолчанию смогут только просматривать проект.</span></div>
+            <button type="submit" class="btn-primary team-create-submit"><i class="ph ph-plus"></i> Создать проект</button>
+        </form>
+    </main>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ task.title }} — TimeMAN</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='polar2') }}">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
+</head>
+<body class="app-body team-page-body">
+    <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
+    <main class="team-page">
+        <form method="post" class="glass-panel team-panel flow-form">
+            <h2>В корзину · {{ task.title }}</h2>
+            <p>Дочерних задач в ветке — {{ count }}. При удалении всей ветки восстанавливать задачи нужно по отдельности.</p>
+            <button class="btn-primary" name="choice" value="single">Удалить только эту задачу</button>
+            <button class="btn-secondary text-red" name="choice" value="branch">Удалить всю ветку</button>
+            <a class="btn-secondary" href="/task/{{ task.id }}">Отмена</a>
+        </form>
+    </main></body></html>

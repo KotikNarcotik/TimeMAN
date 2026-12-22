@@ -1,20 +1,59 @@
-<div class="kanban-card glass-panel" data-id="{{ task['id'] }}" ondragover="event.preventDefault()" ondrop="dropLabelOnTask(event, {{ task['id'] }})">
+<div class="kanban-card glass-panel {% if task.locked %}flow-blocked{% endif %} {% if task.nested %}flow-child{% endif %} {% if not task['can_edit'] %}readonly-task{% endif %}" data-id="{{ task['id'] }}" data-finished="{{ 1 if task.status=='done' else 0 }}" data-can-edit="{{ 1 if task['can_edit'] else 0 }}" ondragover="event.preventDefault()" ondrop="dropLabelOnTask(event, {{ task['id'] }})">
     <div class="priority-strip priority-strip-{{ task['priority'] }}"></div>
     
     <div style="display: flex; justify-content: space-between; align-items: flex-start;">
         <a href="/task/{{ task['id'] }}" class="card-title">{{ task['title'] }}</a>
-        <a href="/delete/{{ task['id'] }}" class="btn-icon text-muted" onclick="return confirm('В корзину?');" style="font-size: 14px; margin-left: 8px;"><i class="ph ph-trash"></i></a>
+        {% if task['can_manage'] %}<a href="/delete/{{ task['id'] }}" class="btn-icon text-muted" onclick="return confirm('В корзину?');" style="font-size: 14px; margin-left: 8px;"><i class="ph ph-trash"></i></a>{% endif %}
     </div>
+
+    {% if task.parent %}<a class="flow-parent" href="/task/{{ task.parent }}"><i class="ph ph-tree-structure"></i>Ветка · {{ task.parent_title }}</a>{% endif %}
+    {% if task.locked %}<a class="flow-lock" href="/task/{{ task.id }}#links" title="{{ task.reasons|join(', ') }}"><i class="ph ph-lock"></i> Сначала · {{ task.reasons|join(', ')|truncate(52) }}</a>{% endif %}
+    {% if task.children %}
+    <details class="flow-tree" data-branch="{{ task.id }}" open>
+        <summary><i class="ph ph-tree-structure"></i>Дочерние задачи
+            <progress value="{{ task.branch_done }}" max="{{ task.branch_total }}"></progress>
+            <b>{{ task.branch_done }}/{{ task.branch_total }}</b><i class="ph ph-caret-down"></i>
+        </summary>
+        {% for child in task.children recursive %}
+        <div class="flow-node {% if child.locked %}flow-blocked{% endif %} {% if child.status=='done' %}flow-finished{% endif %}">
+            <div class="branch-row">
+                {% if child.can_edit and not child.locked %}
+                <button type="button" class="btn-icon" data-complete="{{ child.id }}" data-status="{{ 'todo' if child.status=='done' else 'done' }}" title="{{ 'Вернуть в планы' if child.status=='done' else 'Завершить' }}"><i class="ph {{ 'ph-check-circle' if child.status=='done' else 'ph-circle' }}"></i></button>
+                {% else %}<i class="ph {{ 'ph-lock flow-lock' if child.locked else 'ph-check-circle' if child.status=='done' else 'ph-circle' }}"></i>{% endif %}
+                <a href="/task/{{ child.id }}">{{ child.title }}</a>
+            </div>
+            {% if child.locked %}<small>Сначала · {{ child.reasons|join(', ') }}</small>
+            {% elif child.status in ('in_progress','review') %}<small>{{ 'В работе' if child.status=='in_progress' else 'На проверке' }}</small>{% endif %}
+            {% if child.children %}{{ loop(child.children) }}{% endif %}
+        </div>
+        {% endfor %}
+    </details>
+    {% endif %}
+    {% if task['project_type'] == 'team' %}
+    <div class="team-card-people" aria-label="Участники задачи">
+        <span class="team-person-chip" title="Создатель: {{ task['creator_name'] }}">
+            <span class="team-avatar creator-avatar">{{ task['creator_name'][:1]|upper }}</span>
+            <span>{{ task['creator_name'] }}</span>
+        </span>
+        {% for name in task.assignees %}
+        <span class="team-person-chip" title="Ответственный · {{ name }}">
+            <span class="team-avatar assignee-avatar">{{ name[:1]|upper }}</span><span>{{ name }}</span>
+        </span>
+        {% else %}<span class="team-unassigned">Без ответственного</span>{% endfor %}
+    </div>
+    {% endif %}
     
     <!-- Блок с тегами -->
     {% if task['labels'] %}
     <div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px;">
         {% for lbl in task['labels'] %}
-            <span class="label-tag" 
-                  style="--label-color: {{ lbl['color'] }}; cursor: grab;"
-                  draggable="true" 
+            {% set allowed = not lbl.project_id or task.can_manage_labels %}
+            <span class="label-tag" title="{{ 'Тег проекта' if lbl.project_id else 'Личный тег' }}"
+                  style="--label-color: {{ lbl.color }}; cursor: {{ 'grab' if allowed else 'default' }};"
+                  draggable="{{ 'true' if allowed else 'false' }}"
                   onmousedown="event.stopPropagation()"
-                  ondragstart="dragLabelFromCard(event, {{ lbl['id'] }}, {{ task['id'] }})">
+                  {% if allowed %}ondragstart="dragLabelFromCard(event, {{ lbl.id }}, {{ task.id }})"{% endif %}>
+                {% if not lbl.project_id and task.project_type == 'team' %}<i class="ph ph-lock-simple"></i>{% endif %}
                 {{ lbl['name'] }}
             </span>
         {% endfor %}
@@ -27,12 +66,13 @@
             <span class="priority-dot" style="width: 6px; height: 6px;"></span> {{ task['priority'] }}
         </span>
         {% if task['due_date'] %}
-            <span class="badge {% if task['is_overdue'] %}overdue{% else %}due-date{% endif %}" style="padding: 3px 8px; font-size: 11px;"><i class="ph ph-calendar"></i> {{ task['due_date'] }}</span>
+            <span class="badge {% if task['is_overdue'] %}overdue{% else %}due-date{% endif %}" style="padding: 3px 8px; font-size: 11px;"><i class="ph ph-calendar"></i> {{ task['due_date'] }}{% if task['due_time'] %} · {{ task['due_time'] }}{% endif %}</span>
         {% endif %}
     </div>
 
     {% if task['progress'] is not none %}
-    <div class="progress-container" title="{{ task['progress'] }}%" style="margin-top: 12px;">
+    <a class="check-count" href="/task/{{ task.id }}#checklist"><i class="ph ph-list-checks"></i>Чек-лист <b>{{ task.subtasks|selectattr('is_done')|list|length }}/{{ task.subtasks|length }}</b></a>
+    <div class="progress-container" title="{{ task['progress'] }}%" style="margin-top: 5px;">
         <div class="progress-bar" style="width: {{ task['progress'] }}%;"></div>
     </div>
     {% endif %}
@@ -42,10 +82,12 @@
             <b class="timer-display" data-seconds="{{ task['total_seconds'] }}" data-active="{{ 1 if task['is_active'] else 0 }}"><i class="ph ph-timer"></i> 0м 0с</b>
         </div>
         <div style="display: flex; gap: 8px; align-items: center;">
-            {% if task['is_active'] %}
+            {% if task['can_edit'] and task['is_user_active'] %}
                 <a href="/stop" class="btn-icon text-red" title="Остановить"><i class="ph ph-stop-circle"></i></a>
-            {% else %}
+            {% elif task['can_edit'] and not task.locked %}
                 <a href="/start/{{ task['id'] }}" class="btn-icon text-green" title="Запустить"><i class="ph ph-play-circle"></i></a>
+            {% else %}
+                <i class="ph ph-eye text-muted" title="Только просмотр"></i>
             {% endif %}
         </div>
     </div>

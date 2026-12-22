@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ project['name'] }} — TimeMAN</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='polar2') }}">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
+</head>
+<body class="app-body team-page-body">
+    <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
+    <main class="team-page team-workspace" style="--team-accent: {{ project['color'] }};">
+        <header class="team-page-header team-project-header">
+            <a href="/?project_id={{ project['id'] }}" class="btn-secondary team-back"><i class="ph ph-arrow-left"></i> К проекту</a>
+            <div class="team-project-title"><span class="team-project-mark"></span><div><span class="eyebrow">НАСТРОЙКИ ПРОЕКТА</span><h1>{{ project['name'] }}</h1></div></div>
+        </header>
+        {% with messages = get_flashed_messages() %}{% for message in messages %}<div class="team-alert"><i class="ph ph-info"></i>{{ message }}</div>{% endfor %}{% endwith %}
+
+
+        <section class="glass-panel team-panel">
+            <div class="team-section-heading">
+                <span class="team-section-icon"><i class="ph ph-pencil-simple"></i></span>
+                <h2><label for="project-name">Название проекта</label></h2>
+            </div>
+            <form method="post" class="team-form-row" action="{{ url_for('rename_project', project_id=project.id) }}">
+                <input type="hidden" name="from_options" value="1">
+                <input id="project-name" type="text" name="project_name" value="{{ project.name }}" maxlength="80" required>
+                <button class="btn-primary" type="submit"><i class="ph ph-check"></i> Сохранить</button>
+            </form>
+        </section>
+        {% include 'options.html' %}
+    </main>
+</body></html>

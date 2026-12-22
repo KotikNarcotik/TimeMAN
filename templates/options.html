@@ -1,0 +1,27 @@
+<form method="post" action="/project/{{ project.id }}/options" class="glass-panel team-panel flow-form">
+    <input type="hidden" name="section" value="structure">
+    <div class="team-section-heading"><span class="team-section-icon"><i class="ph ph-tree-structure"></i></span>
+    <div><h2>Структура задач</h2><p>При отключении связи сохраняются. Чтобы снова увидеть их, включи опцию.</p></div></div>
+    <label><input type="checkbox" name="branches" {% if project.branches %}checked{% endif %}> Ветки задач · до трёх уровней</label>
+    <small>Задача с веткой завершится автоматически, когда готовы все дочерние задачи и пункты списка.</small>
+    <label><input type="checkbox" name="dependencies" {% if project.dependencies %}checked{% endif %}> Зависимости · блокировать старт до выполнения предыдущих задач</label>
+    <button class="btn-primary">Сохранить</button>
+</form>
+{% if project.project_type == 'team' %}
+<details class="glass-panel team-panel flow-box">
+    <summary><i class="ph ph-chats"></i> Настройки чата</summary>
+    <form method="post" action="/project/{{ project.id }}/options" class="flow-form">
+        <input type="hidden" name="section" value="chat">
+        <strong>Кто может писать</strong>
+        {% for mode,title in [('all','Все участники'),('owner','Только владелец'),('roles','Владелец и выбранные роли')] %}
+        <label><input type="radio" name="mode" value="{{ mode }}" {% if project.chat_mode==mode %}checked{% endif %}> {{ title }}</label>
+        {% endfor %}
+        <div class="flow-line chat-roles">{% for r in roles %}<label><input type="checkbox" name="roles" value="{{ r.id }}" {% if r.can_post_messages %}checked{% endif %}> {{ r.name }}</label>{% endfor %}</div>
+        <label><input type="checkbox" name="allow_mentions" {% if project.allow_mentions %}checked{% endif %}> Упоминания по @нику</label>
+        <label><input type="checkbox" name="own_delete" {% if project.own_delete %}checked{% endif %}> Участники могут удалять свои сообщения</label>
+        <strong>Пауза между сообщениями участников</strong>
+        <div class="flow-line">{% for n in [0,10,30,60] %}<label><input type="radio" name="slow" value="{{ n }}" {% if project.slow==n %}checked{% endif %}> {{ n|string ~ ' сек' if n else 'Без паузы' }}</label>{% endfor %}</div>
+        <button class="btn-primary">Сохранить</button>
+    </form>
+</details>
+{% endif %}

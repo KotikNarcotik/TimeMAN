@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Архив команд — TimeMAN</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='polar2') }}">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
+</head>
+<body class="app-body team-page-body">
+    <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
+    <main class="team-page team-workspace">
+        <header class="team-page-header team-project-header">
+            <a href="/" class="btn-secondary team-back"><i class="ph ph-arrow-left"></i> К проектам</a>
+            <div class="team-project-title"><span class="team-project-mark archive-mark"><i class="ph ph-archive-box"></i></span><div><span class="eyebrow">ХРАНЕНИЕ</span><h1>Архив команд</h1></div></div>
+            <span class="team-member-count">{{ projects|length }} проектов</span>
+        </header>
+        {% with messages = get_flashed_messages() %}{% for message in messages %}<div class="team-alert"><i class="ph ph-info"></i>{{ message }}</div>{% endfor %}{% endwith %}
+        <div class="team-archive-grid">
+        {% for project in projects %}
+            <article class="glass-panel team-archive-card" style="--team-accent: {{ project['color'] }};">
+                <div class="team-archive-card-top">
+                    <span class="team-project-mark"></span>
+                    <div class="team-archive-copy"><h2>{{ project['name'] }}</h2><p>Командный проект в архиве</p></div>
+                    {% if project['user_id'] == session.get('user_id') %}<span class="team-owner-pill"><i class="ph ph-crown"></i> Владелец</span>{% endif %}
+                </div>
+                <div class="team-archive-actions">
+                    {% if project['user_id'] == session.get('user_id') %}
+                    <form method="POST" action="/team/{{ project['id'] }}/restore"><button class="btn-primary" type="submit"><i class="ph ph-arrow-counter-clockwise"></i> Восстановить</button></form>
+                    <form method="POST" action="/team/{{ project['id'] }}/delete" data-confirm-message="Удалить проект «{{ project['name'] }}» и все его задачи навсегда?"><button class="btn-danger" type="submit"><i class="ph ph-trash"></i> Удалить</button></form>
+                    {% else %}<span class="team-readonly-note"><i class="ph ph-lock-key"></i> Управляет владелец проекта</span>{% endif %}
+                </div>
+            </article>
+        {% else %}
+            <section class="glass-panel team-empty-state"><i class="ph ph-archive-box"></i><h2>Архив пока пуст</h2><p>Здесь появятся проекты, которые ты отправишь в архив.</p><a href="/" class="btn-secondary">Вернуться к проектам</a></section>
+        {% endfor %}
+        </div>
+    </main>
+    <script src="{{ url_for('static', filename='team.js', v='motion1') }}"></script>
+</body>
+</html>

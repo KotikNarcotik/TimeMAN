@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 800" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="veil">
+      <stop stop-color="#557fff" stop-opacity=".04"/>
+      <stop offset=".26" stop-color="#9377ff" stop-opacity=".35"/>
+      <stop offset=".54" stop-color="#687cff" stop-opacity=".19"/>
+      <stop offset=".84" stop-color="#55ccff" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#44ebec" stop-opacity=".06"/>
+    </linearGradient>
+    <linearGradient id="tide" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="#52dffd" stop-opacity=".16"/>
+      <stop offset=".62" stop-color="#6f79ff" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#a56afa" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#veil)" d="M-120 460 C430 282 774 956 1270 526 S1630 302 1760 310 L1760 475 C1310 275 1180 916 620 636 S110 405 -120 572Z"/>
+  <path fill="url(#tide)" d="M-100 746 C318 812 409 390 877 577 S1410 700 1710 360 V900 H-100Z"/>
+</svg>

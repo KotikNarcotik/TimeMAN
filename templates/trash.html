@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>Корзина - TimeMAN</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='polar2') }}">
     <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
     
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
@@ -36,12 +36,14 @@
                     <td><span style="font-weight: 500;">{{ task['title'] }}</span></td>
                     <td style="color: var(--text-muted);"><i class="ph ph-calendar"></i> {{ task['due_date'] or '—' }}</td>
                     <td style="text-align: right; display: flex; gap: 10px; justify-content: flex-end;">
+                        {% if task['can_manage'] %}
                         <a href="/restore/{{ task['id'] }}" class="btn-primary" style="padding: 6px 12px; font-size: 13px; text-decoration: none; border-radius: 6px;">
                             <i class="ph ph-arrow-u-up-left"></i> Восстановить
                         </a>
                         <a href="/permanent_delete/{{ task['id'] }}" class="btn-danger" style="padding: 6px 12px; font-size: 13px; text-decoration: none; border-radius: 6px;" onclick="return confirm('Удалить навсегда? Это действие необратимо.');">
                             <i class="ph ph-trash"></i> Удалить
                         </a>
+                        {% else %}<span class="text-muted" style="font-size:12px;">Удалено создателем</span>{% endif %}
                     </td>
                 </tr>
                 {% endfor %}

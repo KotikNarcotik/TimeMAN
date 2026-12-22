@@ -2,8 +2,9 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ task['title'] }} - TimeMAN</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='polar2') }}">
     <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
     
     <!-- Quill и Иконки CDN -->
@@ -20,7 +21,7 @@
         .dark-theme .ql-snow .ql-fill { fill: var(--text-color); }
         .dark-theme .ql-snow .ql-picker { color: var(--text-color); }
         
-        .task-layout { display: grid; grid-template-columns: 1fr 340px; gap: 25px; align-items: start; }
+
         
         .custom-select { position: relative; user-select: none; width: 100%; }
         .custom-select-trigger { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-size: 14px; cursor: pointer; transition: 0.2s; }
@@ -61,14 +62,17 @@
         .dot-red { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
         .dot-yellow { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
         .dot-green { width: 8px; height: 8px; border-radius: 50%; background: #10b981; }
-        .task-clock-dock { position: fixed; right: 20px; bottom: 20px; z-index: 9999; width: max-content; max-width: calc(100vw - 40px); }
-        .task-clock-dock .clock-widget { width: max-content; max-width: 100%; box-sizing: border-box; white-space: nowrap; }
-        @media (max-width: 900px) { .task-layout { grid-template-columns: minmax(0, 1fr); } }
+        .task-clock-dock { position: fixed !important; inset: auto 20px 20px auto !important; z-index: 9999; display: inline-flex !important; width: fit-content !important; max-width: calc(100vw - 40px); height: auto !important; margin: 0 !important; }
+        .task-clock-dock .clock-widget { position: static !important; display: inline-flex !important; flex: 0 0 auto; width: auto !important; min-width: 0 !important; max-width: 100%; box-sizing: border-box; white-space: nowrap; }
+        .team-task-meta { display: grid; gap: 8px; padding: 11px; margin-bottom: 16px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--input-bg); font-size: 12px; }
+        .team-task-meta-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--text-muted); }
+        .team-task-meta select { max-width: 180px; padding: 7px 9px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--dropdown-bg); color: var(--text-color); }
+
         @media (max-width: 420px) { .manual-time-row { grid-template-columns: minmax(0, 1fr) 64px 38px; gap: 5px; } }
-        @media (max-width: 600px) { .task-clock-dock { right: 12px; bottom: 12px; max-width: calc(100vw - 24px); } .task-clock-dock .clock-widget { padding: 8px 12px; font-size: 14px; } }
+        @media (max-width: 600px) { .task-clock-dock { right: 12px !important; bottom: 12px !important; max-width: calc(100vw - 24px); } .task-clock-dock .clock-widget { padding: 8px 12px; font-size: 14px; } }
     </style>
 </head>
-<body class="app-body" style="display: block; padding: 30px; background: var(--bg-color); overflow: auto;">
+<body class="app-body task-page" style="display: block; padding: 30px; background: var(--bg-color); overflow: auto;">
     <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
 
     <div style="max-width: 1150px; margin: 0 auto; position: relative; z-index: 1;">
@@ -78,10 +82,12 @@
             <button id="theme-toggle" class="theme-btn" style="background: var(--input-bg); border-radius: 8px; padding: 8px; border: 1px solid var(--border-color); color: var(--text-color);"><i class="ph ph-moon"></i></button>
         </div>
 
-        <form action="/update_task/{{ task['id'] }}" method="POST" onsubmit="document.getElementById('description_input').value = quill.root.innerHTML;">
-            <div class="task-layout">
-                
-                <div class="glass-panel" style="padding: 25px; border-radius: 16px;">
+        {% if project_access and project_access['project_type'] == 'team' and can_assign %}<form id="assign-form" method="POST" action="/team/{{ task['project_id'] }}/task/{{ task['id'] }}/assign"></form>{% endif %}
+        {% with messages = get_flashed_messages() %}{% for message in messages %}<div class="team-alert"><i class="ph ph-info"></i>{{ message }}</div>{% endfor %}{% endwith %}
+        {% if not can_edit %}<div class="team-readonly-note" style="margin-bottom:14px;"><i class="ph ph-eye"></i> Доступ к задаче только для просмотра.</div>{% endif %}
+        <div class="task-layout">
+            <form id="task-edit-form" action="/update_task/{{ task['id'] }}" method="POST" onsubmit="document.getElementById('description_input').value = quill.root.innerHTML;">
+                <div class="glass-panel task-paper">
                     <input type="text" name="title" value="{{ task['title'] }}" required style="width: 100%; font-size: 28px; font-weight: 700; padding: 0 0 10px 0; border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--text-color); box-sizing: border-box; outline: none; margin-bottom: 20px; transition: 0.2s;" onfocus="this.style.borderBottomColor='var(--accent)'" onblur="this.style.borderBottomColor='transparent'">
                     
                     <label style="font-size: 13px; font-weight: 600; margin-bottom: 8px; display: block; color: var(--text-muted);">Описание и заметки</label>
@@ -90,24 +96,26 @@
 
                     <hr style="margin: 25px 0; border: none; border-top: 1px solid var(--border-color);">
 
-                    <h3 style="font-weight: 600; font-size: 16px; margin-bottom: 15px; display: flex; align-items: center; gap: 8px;"><i class="ph ph-list-checks" style="color: var(--accent);"></i> Подзадачи</h3>
+                    <h3 id="checklist" style="font-weight: 600; font-size: 16px; margin-bottom: 15px; display: flex; align-items: center; gap: 8px;"><i class="ph ph-list-checks" style="color: var(--accent);"></i> Чек-лист</h3>
                     
                     <ul class="subtask-list" style="list-style: none; padding: 0; margin: 0 0 15px 0;">
                         {% for sub in subtasks %}
                         <li style="display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border-color); {% if sub['is_done'] %}opacity: 0.5;{% endif %}">
                             <span style="flex: 1; font-size: 14px; {% if sub['is_done'] %}text-decoration: line-through;{% endif %}">{{ sub['title'] }}</span>
                             <div style="display: flex; gap: 10px;">
+                                {% if can_edit %}
                                 <a href="/toggle_subtask/{{ sub['id'] }}/{{ task['id'] }}" class="btn-icon {% if sub['is_done'] %}text-green{% else %}text-muted{% endif %}"><i class="ph {% if sub['is_done'] %}ph-check-square-offset{% else %}ph-square{% endif %}"></i></a>
                                 <a href="/delete_subtask/{{ sub['id'] }}/{{ task['id'] }}" class="btn-icon text-red"><i class="ph ph-trash"></i></a>
+                                {% else %}<i class="ph {% if sub['is_done'] %}ph-check-square-offset text-green{% else %}ph-square text-muted{% endif %}"></i>{% endif %}
                             </div>
                         </li>
                         {% endfor %}
                     </ul>
                     
-                    <div style="display: flex; gap: 10px;">
-                        <input type="text" id="new_subtask_input" placeholder="Новая подзадача..." style="flex: 1; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); outline: none; font-size: 13px;">
+                    {% if can_edit %}<div style="display: flex; gap: 10px;">
+                        <input type="text" id="new_subtask_input" placeholder="Новый пункт списка…" style="flex: 1; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); outline: none; font-size: 13px;">
                         <button type="button" onclick="addSubtask()" class="btn-secondary" style="padding: 10px 15px;"><i class="ph ph-plus"></i></button>
-                    </div>
+                    </div>{% endif %}
 
                     <hr style="margin: 25px 0; border: none; border-top: 1px solid var(--border-color);">
 
@@ -126,7 +134,19 @@
                     </ul>
                 </div>
 
-                <div class="glass-panel" style="padding: 20px; border-radius: 16px; align-self: start;">
+                <div class="glass-panel task-properties">
+
+                    {% if project_access and project_access['project_type'] == 'team' %}
+                    <div class="team-task-meta">
+                        <div class="team-task-meta-row"><span>Создатель</span><strong>{{ task['creator_name'] }}</strong></div>
+                        <div class="team-task-meta-row">
+                            <span>Ответственные</span>
+                            {% if can_assign %}
+                            {% with people=team_members, editing=true %}{% include 'assignees.html' %}{% endwith %}
+                            {% else %}<strong>{% for person in team_members if person.id in assigned %}{{ person.username }}{% if not loop.last %}, {% endif %}{% else %}Не назначены{% endfor %}</strong>{% endif %}
+                        </div>
+                    </div>
+                    {% endif %}
                     
                     <div class="property-group">
                         <label class="property-label">Проект</label>
@@ -188,6 +208,7 @@
                     <div class="property-group">
                         <label class="property-label">Дедлайн</label>
                         <input type="date" name="due_date" value="{{ task['due_date'] }}" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-size: 14px; outline: none; box-sizing: border-box;">
+                        <input type="time" name="due_time" value="{{ task['due_time'] or '' }}" style="width: 100%; margin-top: 7px; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-size: 14px; outline: none; box-sizing: border-box;">
                     </div>
 
                     <div class="property-group">
@@ -211,17 +232,20 @@
                     </div>
 
                     <div class="property-group" style="border-top: 1px solid var(--border-color); padding-top: 15px;">
-                        <label class="property-label">Метки</label>
-                        <div class="tags-container">
-                            {% for lbl in all_labels %}
-                                <div>
-                                    <input type="checkbox" name="labels" value="{{ lbl['id'] }}" id="lbl_{{ lbl['id'] }}" class="tag-checkbox" {% if lbl['id'] in task_label_ids %}checked{% endif %}>
-                                    <label for="lbl_{{ lbl['id'] }}" class="tag-label" style="--label-color: {{ lbl['color'] }};">{{ lbl['name'] }}</label>
-                                </div>
-                            {% else %}
-                                <span style="font-size: 13px; color: var(--text-muted);">Тегов пока нет. Создайте их в левом меню.</span>
-                            {% endfor %}
+                        {% for title, group, shared in [('Личные теги', all_labels, false), ('Теги проекта', team_labels, true)] %}
+                        {% if not shared or task.project_type == 'team' %}
+                        <div class="property-label">{{ title }}</div>
+                        <div class="tags-container" style="margin-bottom:14px">
+                            {% for lbl in group %}
+                            <button type="button" class="tag-label task-tag" style="--label-color: {{ lbl.color }}"
+                                    data-tag="{{ lbl.id }}" data-task="{{ task.id }}"
+                                    aria-pressed="{{ 'true' if lbl.id in task_label_ids else 'false' }}"
+                                    {% if project_access and (project_access.archived or (shared and not project_access.can_manage_labels)) %}disabled{% endif %}>{{ lbl.name }}</button>
+                            {% else %}<small class="text-muted">Пока нет тегов</small>{% endfor %}
                         </div>
+                        {% endif %}
+                        {% endfor %}
+                        <small class="text-muted" role="status" id="tag-status">Изменения тегов сохраняются сразу</small>
                     </div>
 
                     <div class="time-tracking-panel">
@@ -229,11 +253,12 @@
                             <span class="property-label" style="margin: 0;">Потрачено</span>
                             <span class="time-tracking-total">{{ spent_str }}</span>
                         </div>
-                        <div class="time-tracking-actions">
+                        {% if can_edit %}<div class="time-tracking-actions">
                             {% if is_active %}
                                 <a href="/stop" class="btn-danger"><i class="ph ph-stop"></i> Стоп</a>
                             {% else %}
-                                <a href="/start/{{ task['id'] }}" class="btn-primary"><i class="ph ph-play"></i> Старт</a>
+                                {% if graph.locked(task.id) %}<a href="#links" class="flow-lock">🔒 Ожидает выполнения задач</a>{% else %}
+                                <a href="/start/{{ task['id'] }}" class="btn-primary"><i class="ph ph-play"></i> Старт</a>{% endif %}
                             {% endif %}
                         </div>
                         <div class="manual-time-row">
@@ -251,27 +276,30 @@
                             </div>
                             
                             <button type="submit" formaction="/add_manual_time/{{ task['id'] }}" class="btn-secondary" style="padding: 8px 10px;" title="Добавить время"><i class="ph ph-plus"></i></button>
-                        </div>
+                        </div>{% else %}<div class="team-readonly-note"><i class="ph ph-lock-key"></i> Учёт времени доступен участникам с правами редактирования.</div>{% endif %}
                     </div>
 
-                    <button type="submit" class="btn-primary" style="width: 100%; padding: 12px; font-size: 15px;"><i class="ph ph-floppy-disk"></i> Сохранить задачу</button>
+                    {% if can_edit %}<button type="submit" class="btn-primary" style="width: 100%; padding: 12px; font-size: 15px;"><i class="ph ph-floppy-disk"></i> Сохранить задачу</button>{% endif %}
                 </div>
-            </div>
-        </form>
+            </form>
+            {% if graph.branches or graph.dependencies %}{% include 'task_links.html' %}{% endif %}
+        </div>
     </div>
 
-    <div class="task-clock-dock">
-        <div class="clock-widget glass-panel" id="clock">
+    <div class="task-clock-dock"  style="position:fixed !important; right:20px; bottom:20px; width:fit-content !important; display:inline-flex !important;">
+        <div class="clock-widget glass-panel" id="clock" style="width:auto !important; flex:0 0 auto;">
             <i class="ph ph-clock"></i> <span id="clock-time">00:00:00</span>
         </div>
     </div>
 
     <script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
+    <script src="{{ url_for('static', filename='team.js', v='motion1') }}"></script>
     <script>
         var quill = new Quill('#editor', {
             theme: 'snow',
             modules: { toolbar: [[{ 'header': [1, 2, 3, false] }], ['bold', 'italic', 'underline', 'strike'], [{ 'list': 'ordered'}, { 'list': 'bullet' }], ['link', 'code-block'], ['clean']] }
         });
+        {% if not can_edit %}quill.enable(false);{% endif %}
 
         document.querySelectorAll('.custom-select').forEach(select => {
             const trigger = select.querySelector('.custom-select-trigger');
@@ -297,6 +325,12 @@
             });
         });
         document.addEventListener('click', () => document.querySelectorAll('.custom-select').forEach(s => s.classList.remove('open')));
+        {% if not can_edit %}
+        document.querySelectorAll('#task-edit-form input, #task-edit-form button, #task-edit-form textarea').forEach(control => {
+            if (!control.closest('[data-people], [data-tag]')) control.disabled = true;
+        });
+        document.querySelectorAll('#task-edit-form .custom-select').forEach(select => select.inert = true);
+        {% endif %}
 
         function addSubtask() {
             const input = document.getElementById('new_subtask_input');
@@ -307,7 +341,7 @@
             fetch('/add_subtask/{{ task["id"] }}', { method: 'POST', body: formData }).then(() => window.location.reload());
         }
 
-        function updateClock() { document.getElementById('clock-time').textContent = new Date().toLocaleTimeString('ru-RU'); }
+        function updateClock() { document.getElementById('clock-time').textContent = new Date().toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow' }); }
         setInterval(updateClock, 1000); updateClock();
 
         const themeToggle = document.getElementById('theme-toggle');
@@ -319,5 +353,6 @@
             updateThemeIcon();
         });
     </script>
+    <script src="{{ url_for('static', filename='dates.js') }}" data-zone="{{ config.APP_TIMEZONE }}"></script>
 </body>
 </html>

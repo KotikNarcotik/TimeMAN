@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Регистрация - TimeMAN</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='polar2') }}">
     <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
     
     <!-- ИКОНКИ CDN -->
@@ -11,7 +11,7 @@
     
     <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
 </head>
-<body class="app-body" style="align-items: center; justify-content: center; background-color: var(--bg-color); position: relative;">
+<body class="app-body signup" style="align-items: center; justify-content: center; background-color: var(--bg-color); position: relative;">
     <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
 
     <button id="theme-toggle" class="theme-btn" style="position: absolute; top: 20px; right: 20px; background: var(--input-bg); border-radius: 8px; padding: 8px; border: 1px solid var(--border-color); color: var(--text-color); z-index: 10;"><i class="ph ph-moon"></i></button>
@@ -24,14 +24,24 @@
         {% endwith %}
 
         <form action="/register" method="POST" style="display: flex; flex-direction: column; gap: 15px;">
-            <input type="text" name="username" placeholder="Придумайте логин" required style="padding: 14px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-size: 16px; outline: none;">
+            <input type="text" name="username" value="{{ request.form.get('username','') }}" pattern="[A-Za-z][A-Za-z0-9_]{2,23}" maxlength="24" autocomplete="username" placeholder="Придумайте логин" required style="padding: 14px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-size: 16px; outline: none;">
             
+            <div class="signup-rules">
+                <span id="login-length">От 3 до 24 символов</span>
+                <span id="login-format">Сначала латинская буква, далее буквы A–Z, цифры или _</span>
+                <span id="availability" role="status">Доступность логина</span>
+            </div>
             <div style="position: relative;">
-                <input type="password" name="password" id="password-input" placeholder="Придумайте пароль" required style="width: 100%; padding: 14px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-size: 16px; outline: none; box-sizing: border-box; padding-right: 40px;">
+                <input type="password" name="password" autocomplete="new-password" id="password-input" placeholder="Придумайте пароль" required style="width: 100%; padding: 14px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-size: 16px; outline: none; box-sizing: border-box; padding-right: 40px;">
                 <i class="ph ph-eye" id="toggle-password" style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); cursor: pointer; color: var(--text-color); opacity: 0.7; font-size: 20px; transition: 0.2s;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.7'"></i>
             </div>
             
-            <button type="submit" class="btn-primary" style="padding: 14px; font-size: 16px; margin-top: 10px;">Создать аккаунт</button>
+            <div class="signup-rules">
+                <span id="password-length">От 8 до 64 символов</span>
+                <meter min="0" max="4" low="2" high="3" optimum="4" value="0" aria-label="Надёжность пароля"></meter>
+                <small id="strength"></small>
+            </div>
+            <button type="submit"  class="btn-primary" style="padding: 14px; font-size: 16px; margin-top: 10px;">Создать аккаунт</button>
         </form>
         
         <p style="margin-top: 25px; font-size: 14px; color: var(--text-muted);">
@@ -53,6 +63,44 @@
 
         const togglePassword = document.getElementById('toggle-password');
         const passwordInput = document.getElementById('password-input');
+        const username = document.querySelector('[name=username]');
+        const availability = document.getElementById('availability');
+        const rule = (id, ok) => document.getElementById(id).classList.toggle('passed', ok);
+        let timer;
+        function checkLogin() {
+            clearTimeout(timer);
+            const name = username.value;
+            rule('login-length', name.length >= 3 && name.length <= 24);
+            rule('login-format', /^[A-Za-z][A-Za-z0-9_]*$/.test(name));
+            rule('availability',false);
+            availability.textContent = 'Доступность логина';
+            if (!username.validity.valid) return;
+            availability.textContent = 'Проверяем…';
+            timer = setTimeout(async () => {
+                try {
+                    const data = await fetch('/api/login_available?name='+encodeURIComponent(name)).then(r => r.json());
+                    if (username.value !== name) return;
+                    availability.textContent = data.available ? 'Логин свободен' : data.error;
+                    rule('availability', data.available);
+                } catch { if (username.value === name) availability.textContent = 'Проверим при регистрации'; }
+            }, 350);
+        }
+        function checkPassword() {
+            const value = passwordInput.value;
+            const size = [...value].length;
+            const valid = size >= 8 && size <= 64;
+            rule('password-length',valid);
+            passwordInput.setCustomValidity(!size || valid ? '' : 'Нужно от 8 до 64 символов');
+            const score = !size ? 0 : size < 8 || new Set(value).size < 5 || /^(12345678|password|qwerty)/i.test(value) ? 1 :
+                2 + Number(size >= 12) + Number(size >= 16 && new Set(value).size >= 9);
+            document.querySelector('meter').value = score;
+            document.getElementById('strength').textContent = ['', 'Слабый пароль', 'Средняя надёжность', 'Хороший пароль', 'Высокая надёжность'][score];
+        }
+        username.oninput = checkLogin;
+        passwordInput.oninput = checkPassword;
+        passwordInput.onchange = checkPassword;
+        checkLogin();
+        checkPassword();
         togglePassword.addEventListener('click', () => {
             if (passwordInput.type === 'password') {
                 passwordInput.type = 'text';

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Приглашения — TimeMAN</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='polar2') }}">
+    <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
+</head>
+<body class="app-body team-page-body">
+    <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
+    <main class="team-page">
+        <div class="team-page-header"><a href="/" class="btn-secondary" style="padding:9px 14px;text-decoration:none;">← Назад</a><h1 style="margin:0;font-size:24px;">Приглашения в команды</h1></div>
+        {% for invite in invitations %}
+        <section class="glass-panel team-panel team-invitation-row">
+            <div><strong>{{ invite['project_name'] }}</strong><div class="text-muted" style="font-size:12px;margin-top:4px;">Пригласил {{ invite['inviter_name'] }}</div></div>
+            <div class="team-actions">
+                <form method="POST" action="/team-invitations/{{ invite['id'] }}/accept"><button class="btn-primary" type="submit" style="padding:9px 14px;">Принять</button></form>
+                <form method="POST" action="/team-invitations/{{ invite['id'] }}/decline"><button class="btn-secondary" type="submit" style="padding:9px 14px;">Отклонить</button></form>
+            </div>
+        </section>
+        {% else %}<section class="glass-panel team-panel text-muted">Новых приглашений нет.</section>{% endfor %}
+    </main>
+</body>
+</html>
