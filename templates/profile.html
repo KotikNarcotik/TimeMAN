@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Мой профиль · TimeMAN</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='022') }}">
+    <link rel="icon" href="{{ url_for('static', filename='hourglass.svg') }}" type="image/svg+xml">
+    <link rel="stylesheet" href="/static/vendor/phosphor.css?v=022">
+    <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
+    <link rel="stylesheet" href="/static/workspace.css?v=022b">
+    <script id="tm-config" type="application/json">{{ dict(prefs=pref,colors=options.COLORS,uid=session.get('user_id'),defaults=options.DEFAULTS)|tojson }}</script>
+    <script src="/static/workspace.js?v=022b"></script>
+</head>
+<body class="app-body team-page-body">
+    <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
+    <main class="team-page team-workspace">
+<a class="btn-secondary team-back" href="/">← Назад</a>
+<section class="glass-panel team-panel my-profile">
+<img src="/static/hourglass.png" class="auth-mark" alt="">
+<h1>{{ pref.name or person.username }}</h1><p>@{{ person.username }} · Только для тебя</p>
+{% for label,value in [('Регистрация',person.joined or 'Нет данных'),('Готовые задачи',done),('Время таймеров',minutes//60 ~ ' ч ' ~ minutes%60 ~ ' мин'),('Сеансы фокусировки',person.focus_count),('Командные проекты',teams),('Telegram','Привязан' if person.telegram_id else 'Не привязан')] %}
+<p>{{ label }} <b>{{ value }}</b></p>{% endfor %}
+</section></main>
+</body></html>

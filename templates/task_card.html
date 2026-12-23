@@ -3,7 +3,20 @@
     
     <div style="display: flex; justify-content: space-between; align-items: flex-start;">
         <a href="/task/{{ task['id'] }}" class="card-title">{{ task['title'] }}</a>
-        {% if task['can_manage'] %}<a href="/delete/{{ task['id'] }}" class="btn-icon text-muted" onclick="return confirm('В корзину?');" style="font-size: 14px; margin-left: 8px;"><i class="ph ph-trash"></i></a>{% endif %}
+        <div class="task-tools">
+        {% if task.comments %}<a href="/task/{{ task.id }}#discussion" title="Комментарии"><i class="ph ph-chat-circle"></i>{{ task.comments }}</a>{% endif %}
+        {% if task.team_pin %}<i class="ph ph-users-three" title="Закреплено для команды"></i>{% endif %}
+        {% if task.status!='done' %}<button class="btn-icon pin-btn {{ 'is-pinned' if task.pinned or task.team_pin }}" data-pin="{{ task.id }}" title="{{ 'Открепить для себя' if task.pinned else 'Закрепить для себя' }}"><i class="ph ph-push-pin"></i></button>{% endif %}
+        <button class="btn-icon" data-actions="{{ task.id }}" title="Действия"><i class="ph ph-dots-three"></i></button>
+        <template><div class="quick-menu">
+        <a href="/task/{{ task.id }}">{{ 'Редактировать' if task.can_edit else 'Открыть' }}</a>
+        {% if task.status!='done' %}<button data-pin="{{ task.id }}">{{ 'Открепить' if task.pinned else 'Закрепить' }} для себя</button>
+        {% if task.can_edit and task.project_type=='team' %}<button data-pin="{{ task.id }}" data-team="1">{{ 'Открепить' if task.team_pin else 'Закрепить' }} для команды</button>{% endif %}{% endif %}
+        {% if task.can_edit %}<a data-id="{{ task.id }}" data-quick="date" href="/task/{{ task.id }}#deadline-field">Изменить дедлайн</a>{% endif %}
+        {% if task.can_assign %}<a data-id="{{ task.id }}" data-quick="people" href="/task/{{ task.id }}#assign-form">Назначить ответственного</a>{% endif %}
+        {% if task.can_edit and task.can_manage %}<a data-id="{{ task.id }}" data-quick="move" href="/task/{{ task.id }}#project-field">Переместить</a>{% endif %}
+        {% if task.can_manage %}<a href="/delete/{{ task.id }}" data-ask="Переместить задачу в корзину?">Удалить</a>{% endif %}
+        </div></template></div>
     </div>
 
     {% if task.parent %}<a class="flow-parent" href="/task/{{ task.parent }}"><i class="ph ph-tree-structure"></i>Ветка · {{ task.parent_title }}</a>{% endif %}

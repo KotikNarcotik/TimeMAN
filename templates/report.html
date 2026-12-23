@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <title>Отчёт - TimeMAN</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='polar2') }}">
-    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='022') }}">
+    <link rel="icon" href="{{ url_for('static', filename='hourglass.svg') }}" type="image/svg+xml">
     
     <!-- Иконки и Chart.js CDN -->
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="/static/vendor/phosphor.css?v=022">
+    <script src="/static/vendor/chart.js?v=022"></script>
     
     <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
     <style>
@@ -17,6 +17,9 @@
         .report-table th { background-color: var(--item-bg); font-weight: bold; color: var(--text-muted); font-size: 12px; text-transform: uppercase; }
         .chart-container { position: relative; height: 300px; width: 100%; margin-bottom: 30px; }
     </style>
+    <link rel="stylesheet" href="/static/workspace.css?v=022b">
+    <script id="tm-config" type="application/json">{{ dict(prefs=pref,colors=options.COLORS,uid=session.get('user_id'),defaults=options.DEFAULTS)|tojson }}</script>
+    <script src="/static/workspace.js?v=022b"></script>
 </head>
 <body class="app-body" style="display: block; padding: 40px; background: var(--bg-color); overflow: auto;">
     <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>

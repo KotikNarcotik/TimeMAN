@@ -105,6 +105,7 @@
             active = {reminder, save(date,hour) {
                 field.value = reminder && date ? date+'T'+hour : date;
                 if (time) time.value = hour;
+                field.dispatchEvent(new Event('change',{bubbles:true}));
                 refresh();
             }};
             const suggested = now();

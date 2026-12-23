@@ -2,20 +2,19 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>TimeMAN - Workspace</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='polar2') }}">
-    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+    <title>TimeMAN — Рабочее пространство</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='022') }}">
+    <link rel="icon" href="{{ url_for('static', filename='hourglass.svg') }}" type="image/svg+xml">
     
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="stylesheet" href="/static/vendor/phosphor.css?v=022">
     <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
     <script>if (localStorage.getItem('sidebar') === 'collapsed') document.documentElement.classList.add('sidebar-collapsed');</script>
     
-    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    {% if current_view == 'board' %}<script src="/static/vendor/sortable.min.js?v=022"></script>{% endif %}
     {% if current_view == 'calendar' %}
-        <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
+        <script src="/static/vendor/fullcalendar.min.js?v=022"></script>
     {% elif current_view == 'gantt' %}
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/frappe-gantt@0.6.1/dist/frappe-gantt.css">
-        <script src="https://cdn.jsdelivr.net/npm/frappe-gantt@0.6.1/dist/frappe-gantt.min.js"></script>
+        <script defer src="/static/timeline.js?v=022b"></script>
     {% endif %}
     <style>
         /* ... все стили ... */
@@ -124,15 +123,20 @@
         .team-project-tools { display: flex; align-items: center; gap: 3px; }
         @media (max-width: 700px) { .pomo-panel { top: 12px; right: 12px; bottom: auto; width: min(270px, calc(100vw - 60px)); } .notif-dropdown { max-height: 320px; } }
     </style>
+    <link rel="stylesheet" href="/static/workspace.css?v=022b">
+    <script id="tm-config" type="application/json">{{ dict(prefs=pref,colors=options.COLORS,uid=session.get('user_id'),defaults=options.DEFAULTS)|tojson }}</script>
+    <script src="/static/workspace.js?v=022b"></script>
 </head>
 <body class="app-body">
     <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
 
         <!-- САЙДБАР -->
     <aside class="sidebar glass-panel" id="sidebar">
-        <div class="sidebar-header"><h2>TimeMAN</h2><button id="sidebar-toggle" title="Свернуть или развернуть меню" class="btn-icon"><i class="ph ph-list"></i></button></div>
+        <div class="sidebar-header"><h2><img src="/static/hourglass.svg" class="brand-mark" alt=""> TimeMAN</h2><button id="sidebar-toggle" title="Свернуть или развернуть меню" class="btn-icon"><i class="ph ph-list"></i></button></div>
         <nav class="sidebar-nav">
-            <a href="/?view={{ current_view }}" class="nav-item {% if not current_project and not current_label %}active{% endif %}"><i class="ph ph-squares-four"></i> <span class="nav-text">Все задачи</span></a>
+            <a href="/?view=today" class="nav-item {{ 'active' if current_view=='today' }}"><i class="ph ph-sun-horizon"></i><span class="nav-text">Сегодня</span></a>
+            <a href="/?view={{ current_view if current_view!="today" else "board" }}" class="nav-item {% if not current_project and not current_label and current_view!='today' %}active{% endif %}"><i class="ph ph-squares-four"></i> <span class="nav-text">Все задачи</span></a>
+            <a href="/me" class="nav-item"><i class="ph ph-user-circle"></i><span class="nav-text">Мой профиль</span></a>
             <a href="/report" class="nav-item"><i class="ph ph-chart-pie-slice"></i> <span class="nav-text">Отчеты</span></a>
             <a href="/trash" class="nav-item"><i class="ph ph-trash"></i> <span class="nav-text">Корзина</span></a>
             {% if session.get('is_admin') %}<a href="/admin" class="nav-item"><i class="ph ph-crown"></i> <span class="nav-text">Админ</span></a>{% endif %}
@@ -143,7 +147,7 @@
             {% for p in projects %}
                 {% if p['project_type'] == 'personal' %}
                 <div class="personal-entry team-project-entry">
-                    <a title="{{ p.name }}" aria-label="{{ p.name }}" href="/?project_id={{ p['id'] }}&view={{ current_view }}" class="project-item {% if current_project and current_project['id'] == p['id'] %}active{% endif %}" style="flex: 1;"><span class="dot" style="background: {{ p['color'] }}; box-shadow: 0 0 8px {{ p['color'] }};"></span> <span class="nav-text">{{ p['name'] }}</span></a>
+                    <a title="{{ p.name }}" aria-label="{{ p.name }}" href="/?project_id={{ p['id'] }}&view={{ current_view if current_view!="today" else "board" }}" class="project-item {% if current_project and current_project['id'] == p['id'] %}active{% endif %}" style="flex: 1;"><span class="dot" style="background: {{ p['color'] }}; box-shadow: 0 0 8px {{ p['color'] }};"></span> <span class="nav-text">{{ p['name'] }}</span></a>
                     <div class="team-project-tools">
                         <a class="btn-icon" title="Настройки проекта" aria-label="Настройки проекта {{ p.name }}" href="/project/{{ p.id }}/options"><i class="ph ph-gear-six"></i></a>
                         <a href="/delete_project/{{ p['id'] }}" class="btn-icon" onclick="return confirm('Удалить проект?');" title="Удалить проект" style="opacity: 0.5;"><i class="ph ph-x"></i></a>
@@ -176,7 +180,7 @@
             {% for p in projects %}
                 {% if p['project_type'] == 'team' %}
                 <div class="team-project-entry">
-                    <a title="{{ p.name }}" aria-label="{{ p.name }}" href="/?project_id={{ p['id'] }}&view={{ current_view }}" class="project-item {% if current_project and current_project['id'] == p['id'] %}active{% endif %}"><span class="dot" style="background: {{ p['color'] }};"></span><span class="nav-text">{{ p['name'] }}</span></a>
+                    <a title="{{ p.name }}" aria-label="{{ p.name }}" href="/?project_id={{ p['id'] }}&view={{ current_view if current_view!="today" else "board" }}" class="project-item {% if current_project and current_project['id'] == p['id'] %}active{% endif %}"><span class="dot" style="background: {{ p['color'] }};"></span><span class="nav-text">{{ p['name'] }}</span></a>
                     <div class="team-project-tools">
                         <a href="/team/{{ p['id'] }}" class="btn-icon" title="Настройки проекта" aria-label="Настройки проекта {{ p.name }}"><i class="ph ph-gear-six"></i></a>
                         {% if p['user_id'] == session.get('user_id') %}
@@ -214,7 +218,7 @@
             <div class="labels-list">
                 {% for lbl in all_labels %}
                     <div class="label-wrapper">
-                        <a href="/?{% if current_project and current_project['project_type'] == 'team' %}project_id={{ current_project['id'] }}&{% endif %}label_id={{ lbl['id'] }}&view={{ current_view }}" class="label-tag {% if current_label and current_label['id'] == lbl['id'] %}active{% endif %}" style="--label-color: {{ lbl['color'] }}; cursor: grab;" draggable="true" ondragstart="dragLabelFromMenu(event, {{ lbl['id'] }})" data-label-id="{{ lbl['id'] }}">{{ lbl['name'] }}</a>
+                        <a href="/?{% if current_project and current_project['project_type'] == 'team' %}project_id={{ current_project['id'] }}&{% endif %}label_id={{ lbl['id'] }}&view={{ current_view if current_view!="today" else "board" }}" class="label-tag {% if current_label and current_label['id'] == lbl['id'] %}active{% endif %}" style="--label-color: {{ lbl['color'] }}; cursor: grab;" draggable="true" ondragstart="dragLabelFromMenu(event, {{ lbl['id'] }})" data-label-id="{{ lbl['id'] }}">{{ lbl['name'] }}</a>
                         {% if not lbl['project_id'] %}
                         <a href="/delete_label/{{ lbl['id'] }}" class="delete-label-btn" onclick="return confirm('Удалить тег?');" title="Удалить тег"><i class="ph ph-x"></i></a>
                         {% endif %}
@@ -225,7 +229,7 @@
             <div class="projects-title" style="margin-top:18px">Теги проекта</div>
             <div class="labels-list">
                 {% for lbl in team_labels %}
-                <a class="label-tag {% if current_label and current_label.id == lbl.id %}active{% endif %}" style="--label-color:{{ lbl.color }}" href="/?project_id={{ current_project.id }}&label_id={{ lbl.id }}&view={{ current_view }}"
+                <a class="label-tag {% if current_label and current_label.id == lbl.id %}active{% endif %}" style="--label-color:{{ lbl.color }}" href="/?project_id={{ current_project.id }}&label_id={{ lbl.id }}&view={{ current_view if current_view!="today" else "board" }}"
                    draggable="{{ 'true' if project_access.can_manage_labels else 'false' }}"
                    {% if project_access.can_manage_labels %}ondragstart="dragLabelFromMenu(event, {{ lbl.id }})"{% endif %}>{{ lbl.name }}</a>
                 {% else %}<small class="text-muted">Пока нет тегов</small>{% endfor %}
@@ -244,12 +248,12 @@
     <main class="main-content">
         {% for note in get_flashed_messages() %}<div class="team-alert">{{ note }}</div>{% endfor %}
         <header class="top-bar glass-panel">
-            <h1 class="page-title">{% if current_project %}{{ current_project['name'] }}{% elif current_label %}Тег: {{ current_label['name'] }}{% else %}Все задачи{% endif %}</h1>
+            <h1 class="page-title">{% if home %}Сегодня{% elif current_project %}{{ current_project['name'] }}{% elif current_label %}Тег: {{ current_label['name'] }}{% else %}Все задачи{% endif %}</h1>
             <div class="top-actions">
                 <form action="/" method="GET" class="search-form">
                     {% if current_project %}<input type="hidden" name="project_id" value="{{ current_project['id'] }}">{% endif %}
                     {% if current_label %}<input type="hidden" name="label_id" value="{{ current_label['id'] }}">{% endif %}
-                    <input type="hidden" name="view" value="{{ current_view }}">
+                    <input type="hidden" name="view" value="{{ current_view if not home else 'board' }}">
                     <input type="text" name="q" value="{{ search_query }}" placeholder="Поиск..." class="search-input">
                     <button type="submit" class="search-btn"><i class="ph ph-magnifying-glass"></i></button>
                 </form>
@@ -263,6 +267,7 @@
             </div>
         </header>
 
+        {% if home %}{% include 'today.html' %}{% else %}
         <div class="dashboard-row">
             <div class="dash-card glass-panel"><div class="dash-icon" style="color: #3b82f6;"><i class="ph ph-list-dashes"></i></div><div><div class="dash-val">{{ stats.total }}</div><div class="dash-label">Всего</div></div></div>
             <div class="dash-card glass-panel"><div class="dash-icon" style="color: #f59e0b;"><i class="ph ph-lightning"></i></div><div><div class="dash-val">{{ stats.in_progress }}</div><div class="dash-label">В работе</div></div></div>
@@ -329,18 +334,32 @@
         <div class="list-view" style="margin: 20px 30px; padding: 0;">
             <div class="glass-panel" style="border-radius: 12px; overflow: hidden;">
                 <table class="data-table" style="margin: 0; width: 100%;">
-                    <thead><tr><th style="width: 30px;"><input type="checkbox" id="select-all"></th><th>Задача</th><th>Статус</th><th>Дедлайн</th><th>Приоритет</th><th>Время</th><th></th></tr></thead>
+                    <thead><tr><th style="width: 30px;"><input type="checkbox" id="select-all" aria-label="Выбрать видимые задачи"></th><th>Задача</th><th>Статус</th><th>Дедлайн</th><th>Приоритет</th><th>Время</th><th></th></tr></thead>
                     <tbody>
-                        {% for task in all_tasks %}
-                        <tr class="{% if task['status'] == 'done' %}row-done{% endif %}">
-                            <td><input type="checkbox" class="task-checkbox" value="{{ task['id'] }}"></td>
-                            <td><div class="task-title-cell">{% if task.locked %}<i class="ph ph-lock flow-lock" title="{{ task.reasons|join(', ') }}"></i>{% endif %}{% if task.parent %}↳{% endif %}<a href="/task/{{ task['id'] }}" class="task-link">{{ task['title'] }}</a>{% if task.assignees %}<small class="text-muted">{{ task.assignees|join(', ') }}</small>{% endif %}{% for lbl in task['labels'] %}<span class="label-tag" style="--label-color: {{ lbl['color'] }};">{{ lbl['name'] }}</span>{% endfor %}</div></td>
+                        {% for task in all_tasks|rejectattr('nested') recursive %}
+                        <tr data-list-id="{{ task.id }}" data-depth="{{ loop.depth0 }}" class="{{ 'row-done' if task.status=='done' }} {{ 'tree-child' if loop.depth0 }} {{ 'tree-root' if task.children }}">
+                            <td><input type="checkbox" class="task-checkbox" aria-label="Выбрать {{ task.title }}" value="{{ task.id }}"></td>
+                            <td><div class="list-node" style="--level:{{ loop.depth0 }}">
+                                {% if loop.depth0 %}<i class="ph ph-arrow-elbow-down-right tree-elbow"></i>{% endif %}
+                                {% if task.children %}<button type="button" class="tree-fold" aria-expanded="true" title="Свернуть ветку" aria-label="Ветка «{{ task.title }}»"><i class="ph ph-caret-down"></i></button>{% endif %}
+                                <div class="list-entry">
+                                    <div class="list-caption">
+                                    {% if task.locked %}<i class="ph ph-lock flow-lock" title="{{ task.reasons|join(', ') }}"></i>{% endif %}
+                                    <a class="task-link" href="/task/{{ task.id }}">{{ task.title }}</a>
+                                    {% if task.branch_total %}<span class="branch-count {{ 'complete' if task.branch_total==task.branch_done }}" title="Выполнено дочерних задач"><i class="ph ph-tree-structure"></i>{{ task.branch_done }} из {{ task.branch_total }}</span>{% endif %}
+                                    </div>
+                                    {% if task.parent and not loop.depth0 %}<a class="list-origin" href="/task/{{ task.parent }}">Ветка «{{ task.parent_title }}»</a>{% endif %}
+                                    {% if task.assignees %}<small class="text-muted"><i class="ph ph-users"></i> {{ task.assignees|join(', ') }}</small>{% endif %}
+                                    {% for lbl in task.labels %}<span class="label-tag" style="--label-color: {{ lbl.color }};">{{ lbl.name }}</span>{% endfor %}
+                                </div>
+                            </div></td>
                             <td><span class="status-badge status-{{ task['status'] }}">{% if task['status'] == 'todo' %}В планах{% elif task['status'] == 'in_progress' %}В работе{% elif task['status'] == 'review' %}На проверке{% elif task['status'] == 'done' %}Готово{% endif %}</span></td>
                             <td class="{% if task['is_overdue'] %}text-red{% endif %}"><i class="ph ph-calendar"></i> {{ task['due_date'] or '—' }}{% if task['due_time'] %} · {{ task['due_time'] }}{% endif %}</td>
                             <td><span class="priority-indicator priority-{{ task['priority'] }}"><span class="priority-dot"></span> {{ task['priority'] }}</span></td>
                             <td><b class="timer-display" data-seconds="{{ task['total_seconds'] }}" data-active="{{ 1 if task['is_active'] else 0 }}"><i class="ph ph-timer"></i> 0м 0с</b></td>
                             <td style="text-align: right;">{% if task['can_manage'] %}<a href="/delete/{{ task['id'] }}" class="btn-icon text-muted" title="В корзину"><i class="ph ph-trash"></i></a>{% endif %}</td>
                         </tr>
+                        {% if task.children %}{{ loop(task.children) }}{% endif %}
                         {% endfor %}
                     </tbody>
                 </table>
@@ -349,7 +368,13 @@
         {% elif current_view == 'calendar' %}
         <div class="calendar-view" style="padding: 20px 30px;"><div id='calendar' class="glass-panel" style="padding: 20px; border-radius: 12px;"></div></div>
         {% elif current_view == 'gantt' %}
-        <div class="gantt-view glass-panel" style="padding: 20px; margin: 20px 30px;"><svg id="gantt"></svg></div>
+        <section class="timeline glass-panel" data-project="{{ current_project.id if current_project else '' }}" data-today="{{ timeline_today }}">
+            <header><strong><i class="ph ph-chart-bar"></i> Диаграмма Ганта</strong>
+            <button type="button" class="btn-secondary" data-now>Сегодня</button></header>
+            <p role="status">Загружаем задачи…</p>
+            <div class="timeline-window"></div>
+        </section>
+        {% endif %}
         {% endif %}
     </main>
 
@@ -375,7 +400,7 @@
             <div class="notif-dropdown" id="notif-dropdown">
                 <div class="notif-header">
                     <span>Уведомления</span>
-                    <button onclick="markAllRead()" style="background: none; border: none; color: var(--accent); cursor: pointer; font-size: 12px;">Прочитать</button>
+                    <div class="notice-actions" hidden><button type="button" onclick="markAllRead()" title="Отметить все прочитанными" aria-label="Отметить все прочитанными"><i class="ph ph-checks"></i></button><button type="button" data-clear-notices title="Очистить историю" aria-label="Очистить историю"><i class="ph ph-trash"></i></button></div>
                 </div>
                 <div class="notif-list" id="notif-list"></div>
                 
@@ -429,70 +454,7 @@
     </div>
 
     <!-- МОДАЛЬНОЕ ОКНО НАСТРОЕК -->
-    <div class="modal-overlay" id="settings-modal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2><i class="ph ph-gear"></i> Настройки</h2>
-                <button class="modal-close" onclick="document.getElementById('settings-modal').classList.remove('active')">&times;</button>
-            </div>
-            <form action="/update_settings" method="POST">
-                <div class="settings-group">
-                    <label>Сменить пароль</label>
-                    <input type="password" name="new_password" minlength="8" maxlength="64" placeholder="Новый пароль (8–64 символа)">
-                </div>
-                <div class="settings-group">
-                    <label>Вид по умолчанию</label>
-                    <div class="custom-select" id="select-default-view">
-                        <div class="custom-select-trigger"><span class="custom-select-value">{% if user_settings['default_view'] == 'board' %}Доска{% elif user_settings['default_view'] == 'list' %}Список{% elif user_settings['default_view'] == 'calendar' %}Календарь{% else %}Гант{% endif %}</span><i class="ph ph-caret-down"></i></div>
-                        <div class="custom-select-options">
-                            <div class="custom-select-option {% if user_settings['default_view'] == 'board' %}selected{% endif %}" data-value="board">Доска</div>
-                            <div class="custom-select-option {% if user_settings['default_view'] == 'list' %}selected{% endif %}" data-value="list">Список</div>
-                            <div class="custom-select-option {% if user_settings['default_view'] == 'calendar' %}selected{% endif %}" data-value="calendar">Календарь</div>
-                            <div class="custom-select-option {% if user_settings['default_view'] == 'gantt' %}selected{% endif %}" data-value="gantt">Гант</div>
-                        </div>
-                        <input type="hidden" name="default_view" value="{{ user_settings['default_view'] }}">
-                    </div>
-                </div>
-                <div class="settings-group">
-                    <label class="checkbox-label"><input type="checkbox" name="sound_enabled" {% if user_settings['sound_enabled'] %}checked{% endif %}> Включить звук</label>
-                </div>
-                <div class="settings-group">
-                    <label>Громкость (0-100)</label>
-                    <div style="display: flex; gap: 10px; align-items: center;">
-                        <input type="range" name="sound_volume" min="0" max="100" value="{{ user_settings['sound_volume'] }}" oninput="this.nextElementSibling.value = this.value; document.getElementById('test-volume').textContent = this.value;">
-                        <output id="test-volume" style="min-width: 30px; text-align: center; color: var(--text-muted); font-weight: bold;">{{ user_settings['sound_volume'] }}</output>
-                        <button type="button" class="btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="playSoundAndToast('Тестовое уведомление!', this.form.elements.sound_volume.valueAsNumber / 100, this.form.elements.sound_enabled.checked)">Проверить</button>
-                    </div>
-                </div>
-                <div class="settings-group">
-                    <label>За сколько часов предупреждать о дедлайне</label>
-                    <input type="number" name="deadline_notify_hours" value="{{ user_settings['deadline_notify_hours'] }}" min="1" max="72">
-                </div>
-                
-                <!-- TELEGRAM -->
-                <div class="settings-group" style="border-top: 1px solid var(--border-color); padding-top: 15px; margin-top: 15px;">
-                    <label>Telegram-бот</label>
-                    {% if user_settings['telegram_id'] %}
-                        <div style="color: #10b981; font-weight: bold; margin-bottom: 5px;">✅ Бот привязан!</div>
-                        <div style="font-size: 12px; color: var(--text-muted);">Создавай задачи кнопкой или сообщением. Кнопка «⏰ Напоминание» отправит сообщение в Telegram в выбранное время.</div>
-                    {% else %}
-                        <button type="button" class="btn-secondary" onclick="generateTgCode()" style="width: 100%;">Привязать Telegram</button>
-                        <div id="tg-code-display" style="display: none; margin-top: 10px; text-align: center;">
-                            <div style="font-size: 12px; margin-bottom: 5px;">Твой код (отправь боту):</div>
-                            <div id="tg-code" style="font-size: 24px; font-weight: bold; color: var(--accent); letter-spacing: 2px;"></div>
-                        </div>
-                    {% endif %}
-                </div>
-
-                <button type="submit" class="btn-primary" style="width: 100%; margin-top: 10px;">Сохранить настройки</button>
-            </form>
-            <hr style="border: none; border-top: 1px solid var(--border-color); margin: 20px 0;">
-            <div style="text-align: center;">
-                <a href="/delete_account" class="btn-danger" style="text-decoration: none; width: 100%; display: inline-flex;" onclick="return confirm('ВНИМАНИЕ! Это удалит ВСЕ ваши задачи, проекты и аккаунт навсегда. Вы уверены?');"><i class="ph ph-trash"></i> Удалить аккаунт</a>
-            </div>
-        </div>
-    </div>
-
+    {% include 'preferences.html' %}
     <div class="search-modal" id="search-modal">
         <div class="search-box">
             <input type="text" class="search-input-large" id="global-search-input" placeholder="Поиск задач... (Esc для выхода)" autocomplete="off">
@@ -509,8 +471,8 @@
             if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {} }
             if (audioCtx && audioCtx.state === 'suspended') { try { audioCtx.resume(); } catch(e) {} }
         }
-        document.addEventListener('click', initAudio, { once: true });
-        function playSound(volume, enabled = {{ 'true' if user_settings['sound_enabled'] else 'false' }}) {
+        for (const event of ['pointerdown','keydown','click']) document.addEventListener(event,initAudio,{passive:true});
+        function playSound(volume, enabled = {{ 'true' if user_settings['sound_enabled'] else 'false' }}, toneIndex=tmPref.tone) {
             if (!enabled || !(volume > 0)) return;
             initAudio();
             if (!audioCtx) return;
@@ -518,8 +480,12 @@
             // Две ноты стеклянного колокольчика. Обертоны затихают быстрее основной ноты.
             const start = audioCtx.currentTime + 0.012;
             const level = Math.min(volume, 1) * 0.21;
-            const notes = [[392, 0, 0.8], [587.33, 0.145, 1]];
-            const partials = [[1, 1, 0.76], [2.01, 0.15, 0.36], [3.03, 0.045, 0.18]];
+            const notes = [
+                [[329.63,0,.72],[493.88,.115,.59],[659.25,.25,.42]],
+                [[392,0,.8],[587.33,.145,.75]],
+                [[293.66,0,.7],[369.99,.14,.65],[440,.26,.56]]
+            ][toneIndex];
+            const partials = [[1,1,1.08],[2,.085,.45],[3,.018,.28]];
             for (const [frequency, delay, strength] of notes) {
                 const at = start + delay;
                 for (const [ratio, weight, duration] of partials) {
@@ -528,7 +494,7 @@
                     tone.frequency.value = frequency * ratio;
                     const peak = level * strength * weight;
                     envelope.gain.setValueAtTime(0, at);
-                    envelope.gain.linearRampToValueAtTime(peak, at + 0.014);
+                    envelope.gain.linearRampToValueAtTime(peak, at + 0.029);
                     envelope.gain.exponentialRampToValueAtTime(peak * 0.001, at + duration);
                     envelope.gain.linearRampToValueAtTime(0, at + duration + 0.015);
                     tone.connect(envelope).connect(audioCtx.destination);
@@ -633,28 +599,68 @@
         const themeToggle = document.getElementById('theme-toggle');
         function updateThemeIcon() { themeToggle.innerHTML = document.documentElement.classList.contains('dark-theme') ? '<i class="ph ph-sun"></i>' : '<i class="ph ph-moon"></i>'; }
         updateThemeIcon();
-        themeToggle.addEventListener('click', () => { document.documentElement.classList.toggle('dark-theme'); localStorage.setItem('theme', document.documentElement.classList.contains('dark-theme') ? 'dark' : 'light'); updateThemeIcon(); if (window.calendar) window.location.reload(); });
+        themeToggle.addEventListener('click', () => { document.documentElement.classList.toggle('dark-theme'); localStorage.setItem('theme', document.documentElement.classList.contains('dark-theme') ? 'dark' : 'light'); updateThemeIcon();  });
         document.getElementById('sidebar-toggle').addEventListener('click', () => { document.documentElement.classList.toggle('sidebar-collapsed'); localStorage.setItem('sidebar', document.documentElement.classList.contains('sidebar-collapsed') ? 'collapsed' : 'open'); });
         function updateTimers() { document.querySelectorAll('.timer-display').forEach(el => { let seconds = parseInt(el.getAttribute('data-seconds')); if (el.getAttribute('data-active') === '1') { seconds += 1; el.setAttribute('data-seconds', seconds); } el.innerHTML = `<i class="ph ph-timer"></i> ${Math.floor(seconds / 60)}м ${seconds % 60}с`; }); }
         updateTimers(); setInterval(updateTimers, 1000);
         
-        if (document.querySelector('.kanban-list')) { document.querySelectorAll('.kanban-list').forEach(list => { new Sortable(list, { group: 'kanban', animation: 150, ghostClass: 'sortable-ghost', filter: '.label-tag, .readonly-task, .flow-blocked, .flow-tree', preventOnFilter: false, onEnd: function (evt) { if (evt.item.dataset.canEdit !== '1') { evt.from.insertBefore(evt.item, evt.from.children[evt.oldIndex] || null); return; } fetch(`/api/move_task/${evt.item.getAttribute('data-id')}/${evt.to.getAttribute('data-status')}`, { method: 'POST' }).then(response => { if (!response.ok) return response.json().then(data => { alert(data.error); location.reload(); }); if (evt.from !== evt.to) location.reload(); }); } }); }); }
-        const calendarEl = document.getElementById('calendar'); if (calendarEl) { const calendar = new FullCalendar.Calendar(calendarEl, { initialView: 'dayGridMonth', locale: 'ru', firstDay: 1, fixedWeekCount: false, height: 'auto', dayMaxEvents: 2,
+        if (document.querySelector('.kanban-list')) { document.querySelectorAll('.kanban-list').forEach(list => { new Sortable(list, { group: 'kanban', animation: 150, ghostClass: 'sortable-ghost', filter: '.task-tools, .label-tag, .readonly-task, .flow-blocked, .flow-tree', preventOnFilter: false, onEnd: function (evt) { if (evt.item.dataset.canEdit !== '1') { evt.from.insertBefore(evt.item, evt.from.children[evt.oldIndex] || null); return; } fetch(`/api/move_task/${evt.item.getAttribute('data-id')}/${evt.to.getAttribute('data-status')}`, { method: 'POST' }).then(response => { if (!response.ok) return response.json().then(data => { alert(data.error); location.reload(); }); if (evt.from !== evt.to) location.reload(); }); } }); }); }
+        const calendarEl = document.getElementById('calendar'); if (calendarEl) { const calendar = new FullCalendar.Calendar(calendarEl, { initialView: 'dayGridMonth', locale: 'ru', allDayText:'Весь день',noEventsText:'Нет задач', firstDay: 1, fixedWeekCount: false, height: 'auto', dayMaxEvents: 2,
             titleFormat: {month:'long', year:'numeric'}, moreLinkText: n => '+' + n + ' ещё',
             eventDidMount: ({event,el}) => {
                 el.title = event.title;
                 el.style.setProperty('--event-tone', event.backgroundColor);
             },
-            events: '/api/calendar_tasks', headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek' }, buttonText: { today: 'Сегодня', month: 'Месяц', week: 'Неделя' }, eventClick: function(info) { info.jsEvent.preventDefault(); if (info.event.url) window.location.href = info.event.url; } }); calendar.render(); window.calendar = calendar; }
-        const ganttEl = document.getElementById('gantt'); if (ganttEl) { fetch('/api/gantt_tasks?project_id={{ current_project.id if current_project else '' }}').then(res => res.json()).then(tasks => { if(tasks.length > 0) { new Gantt("#gantt", tasks, { header_height: 50, column_width: 30, step: 24, view_modes: ['Day', 'Week', 'Month'], bar_height: 20, bar_corner_radius: 3, arrow_curve: 5, padding: 18, view_mode: 'Day', date_format: 'YYYY-MM-DD', custom_popup_html: null }); } else { ganttEl.innerHTML = '<text style="fill: var(--text-muted);">Нет задач с дедлайнами.</text>'; } }); }
+            events: '/api/calendar_tasks?project_id={{ current_project.id if current_project else "" }}', headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek' }, buttonText: { today: 'Сегодня', month: 'Месяц', week: 'Неделя' }, eventClick: function(info) { info.jsEvent.preventDefault(); if (info.event.url) window.location.href = info.event.url; } }); calendar.render(); window.calendar = calendar; }
 
         // --- 5. УВЕДОМЛЕНИЯ ---
-        let lastNotifCount = -1;
+        let noticeLoading=false;
+        const seenKey='notices:{{ session.user_id }}';
+        let seenNotices=JSON.parse(sessionStorage.getItem(seenKey)||'null');
         const bellBtn = document.getElementById('bell-btn');
         const notifDropdown = document.getElementById('notif-dropdown');
         bellBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); notifDropdown.classList.toggle('active'); if (notifDropdown.classList.contains('active')) { loadNotifications(); } });
-        function loadNotifications() { fetch('/api/notifications').then(res => res.json()).then(data => { const list = document.getElementById('notif-list'); const badge = document.getElementById('notif-badge'); list.innerHTML = ''; let unreadCount = 0; if (data.length === 0) { list.innerHTML = '<div class="notif-empty">Нет уведомлений</div>'; badge.style.display = 'none'; } else { data.forEach(notif => { if (!notif.is_read) unreadCount++; const div = document.createElement('div'); div.className = `notif-item ${notif.is_read ? '' : 'unread'}`; let timeStr = new Date(notif.created_at).toLocaleString('ru-RU'); if (notif.remind_at) timeStr = "Напоминание на " + new Date(notif.remind_at).toLocaleString('ru-RU'); const messageEl = document.createElement('div'); messageEl.style.marginBottom = '4px'; messageEl.textContent = notif.message; const timeEl = document.createElement('div'); timeEl.style.cssText = 'font-size: 11px; color: var(--text-muted);'; timeEl.textContent = timeStr; div.append(messageEl, timeEl); list.appendChild(div); }); if (unreadCount > 0) { badge.style.display = 'flex'; badge.textContent = unreadCount; if (lastNotifCount !== -1 && unreadCount > lastNotifCount) { playSoundAndToast(data[0].message, {{ user_settings['sound_volume'] }} / 100); } } else { badge.style.display = 'none'; } lastNotifCount = unreadCount; } }); }
-        function markAllRead() { fetch('/api/mark_notifications_read', { method: 'POST' }).then(() => { loadNotifications(); lastNotifCount = 0; }); }
+        async function hideNotice(id) {
+            await fetch('/api/notices/'+id+'/hide',{method:'POST'});
+            loadNotifications();
+        }
+        async function loadNotifications() {
+            if(noticeLoading || document.hidden)return;
+            noticeLoading=true;
+            try {
+                const response=await fetch('/api/notifications');
+                if(!response.ok)return;
+                const data=await response.json();
+                const list=document.getElementById('notif-list'), badge=document.getElementById('notif-badge');
+                const unread=data.filter(n=>!n.is_read);
+                badge.style.display=unread.length?'flex':'none';
+                badge.textContent=unread.length;
+                const key=n=>n.id+'-'+n.amount;
+                const fresh=unread.find(n=>seenNotices && !seenNotices.includes(key(n)));
+                seenNotices=data.map(key);
+                sessionStorage.setItem(seenKey,JSON.stringify(seenNotices));
+                list.replaceChildren();
+                document.querySelector('.notice-actions').hidden=!data.length;
+                if(!data.length)list.innerHTML='<div class="notice-empty"><i class="ph ph-bell-simple"></i><strong>Пока всё тихо</strong><small>Здесь появятся уведомления и напоминания</small></div>';
+                for(const n of data){
+                    const item=document.createElement('div');
+                    item.className='notif-item notice-row'+(n.is_read?'':' unread');
+                    const label=document.createElement(n.target?'a':'span');
+                    if(n.target)label.href=n.target;
+                    label.textContent=(n.amount>1?n.amount+' × ':'')+n.message;
+                    const when=document.createElement('small');
+                    when.textContent=new Date(n.remind_at||n.created_at).toLocaleString('ru-RU');
+                    label.append(when);
+                    const remove=document.createElement('button');
+                    remove.className='btn-icon';remove.textContent='×';remove.title='Убрать';
+                    remove.onclick=()=>hideNotice(n.id);
+                    item.append(label,remove);list.append(item);
+                }
+                if(fresh&&!fresh.quiet)playSoundAndToast(tmPref.private?'Новое уведомление':fresh.message);
+            } catch(err){console.warn('Уведомления временно недоступны',err)}
+            finally{noticeLoading=false}
+        }
+        function markAllRead() { fetch('/api/mark_notifications_read', { method: 'POST' }).then(() => { loadNotifications();  }); }
         async function addReminder(e) {
             e.preventDefault();
             const field = document.getElementById('reminder-time');
@@ -673,7 +679,8 @@
             } catch { feedback.textContent = 'Не удалось сохранить напоминание'; }
         }
         function playSoundAndToast(msg, volume = null, enabled) { const vol = volume !== null ? volume : {{ user_settings['sound_volume'] }} / 100; playSound(vol, enabled); const container = document.getElementById('toast-container'); const toast = document.createElement('div'); toast.className = 'toast'; const icon = document.createElement('i'); icon.className = 'ph ph-bell'; icon.style.cssText = 'color: var(--accent); font-size: 20px;'; const message = document.createElement('div'); message.textContent = msg; toast.append(icon, message); container.appendChild(toast); setTimeout(() => { toast.classList.add('fade-out'); setTimeout(() => toast.remove(), 300); }, 5000); }
-        setInterval(loadNotifications, 30000); setTimeout(() => { loadNotifications(); }, 1000);
+        setInterval(loadNotifications, 30000); loadNotifications();
+        document.addEventListener('visibilitychange',loadNotifications);
         document.addEventListener('click', (e) => { if (notifDropdown.classList.contains('active') && !notifDropdown.contains(e.target) && !bellBtn.contains(e.target)) { notifDropdown.classList.remove('active'); } });
 
         // --- 6. ГЛОБАЛЬНЫЙ ПОИСК ---
@@ -692,6 +699,7 @@
                 searchInput.value = '';
                 searchResults.innerHTML = '';
             }
+            if (document.querySelector('dialog[open]')) return;
             if (e.key !== 'Escape' || document.querySelector('.team-inbox-overlay.is-open')) return;
             const select = document.querySelector('.custom-select.open');
             if (select) return select.classList.remove('open');
@@ -743,6 +751,7 @@
                     pomoTimeLeft--; updatePomoDisplay();
                     if (pomoTimeLeft <= 0) {
                         clearInterval(pomoInterval); pomoIsRunning = false;
+                        if (!pomoIsBreak) fetch('/me/focus',{method:'POST'});
                         playSoundAndToast(pomoIsBreak ? 'Перерыв окончен! Пора работать.' : 'Сеанс фокусировки завершён! Пора отдохнуть.', {{ user_settings['sound_volume'] }} / 100);
                         pomoIsBreak = !pomoIsBreak; pomoTimeLeft = pomoDuration();
                         pomoStartBtn.textContent = 'Старт'; updatePomoDisplay();
@@ -763,7 +772,7 @@
             });
         }
     </script>
-    <script src="{{ url_for('static', filename='team.js', v='motion1') }}"></script>
+    <script src="{{ url_for('static', filename='team.js', v='022') }}"></script>
     <script src="{{ url_for('static', filename='dates.js') }}" data-zone="{{ config.APP_TIMEZONE }}"></script>
 </body>
 </html>

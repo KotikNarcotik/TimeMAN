@@ -1,3 +1,6 @@
+import updates
+from contextlib import closing
+from flask import g, abort
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
 from werkzeug.security import generate_password_hash, check_password_hash
 import bleach
@@ -45,6 +48,7 @@ with app.app_context():
 
 
 def log_team(conn, pid, action, actor=None):
+    if action.startswith(('Создание задачи','Изменение задачи','Статус ·','Ответственные','Добавление тега','Удаление тега','В корзину','Восстановление ·','Удаление сообщения','Перенос из проекта','Удаление задачи')): return
     conn.execute('''INSERT INTO team_events(project_id,actor,action,created)
                     SELECT id,?,?,? FROM projects WHERE id=? AND project_type='team' ''',
                  (actor or session['username'], action, app_now().strftime('%d.%m.%Y %H:%M'), pid))
@@ -99,35 +103,9 @@ def parse_app_datetime(value):
         parsed = parsed.astimezone(app_timezone()).replace(tzinfo=None)
     return parsed
 
-def sync_due_date_notifications(conn, user_id=None):
-    """Create today's deadline notifications even when only the bot is polling."""
-    today = app_now().date().isoformat()
-    query = '''SELECT user_id, title, due_date, due_time FROM tasks
-               WHERE due_date = ? AND status != 'done' AND is_deleted = 0'''
-    params = [today]
-    if user_id is not None:
-        query += ' AND user_id = ?'
-        params.append(user_id)
-    for task in conn.execute(query, params).fetchall():
-        if task['due_date'] == today and task['due_time'] and task['due_time'] > app_now().strftime('%H:%M'):
-            continue
-        due_text = f" в {task['due_time']}" if task['due_time'] else ''
-        message = f"Срок задачи '{task['title']}' истекает сегодня{due_text}!"
-        exists = conn.execute('''SELECT 1 FROM notifications
-                                 WHERE user_id = ? AND message = ? AND created_at LIKE ?''',
-                              (task['user_id'], message, today + '%')).fetchone()
-        if not exists:
-            conn.execute('''INSERT INTO notifications
-                            (user_id, message, created_at, telegram_reminder, telegram_sent)
-                            VALUES (?, ?, ?, 1, 0)''',
-                         (task['user_id'], message, app_now().isoformat(timespec='minutes')))
-        else:
-            # A browser may have created this notice before the bot was enabled.
-            conn.execute('''UPDATE notifications SET telegram_reminder = 1
-                            WHERE user_id = ? AND message = ? AND created_at LIKE ?
-                              AND telegram_sent = 0''',
-                         (task['user_id'], message, today + '%'))
-    conn.commit()
+def sync_due_date_notifications(conn,user_id=None):
+    updates.deadlines(conn,app_now(),user_id)
+
 
 def bot_api_allowed():
     configured_secret = app.config['BOT_API_SECRET']
@@ -225,6 +203,12 @@ def requested_assignees(conn, project_id):
 
 
 def set_assignees(conn, task_id, ids):
+    before={r[0] for r in conn.execute('SELECT user_id FROM task_assignees WHERE task_id=?',(task_id,))}
+    task=conn.execute('SELECT title,project_id FROM tasks WHERE id=?',(task_id,)).fetchone()
+    for recipient in before.symmetric_difference(ids):
+        added=recipient in ids
+        updates.notify(conn,recipient,'assign',('Вас назначили · ' if added else 'Назначение снято · ')+task['title'],
+                       app_now().isoformat(),task['project_id'],task_id,target='' if added else '/')
     conn.execute('DELETE FROM task_assignees WHERE task_id=?', (task_id,))
     conn.executemany('INSERT INTO task_assignees VALUES (?,?)', [(task_id, uid) for uid in ids])
     conn.execute('UPDATE tasks SET assignee_id=? WHERE id=?', (ids[0] if ids else None, task_id))
@@ -295,7 +279,7 @@ def register():
         else:
             conn = db.get_db_connection()
             try:
-                conn.execute('INSERT INTO users (username,password_hash) VALUES (?,?)',
+                conn.execute('INSERT INTO users (username,password_hash,joined) VALUES (?,?,CURRENT_DATE)',
                              (name, generate_password_hash(password)))
                 conn.commit()
                 return redirect(url_for('login'))
@@ -331,16 +315,20 @@ def update_settings():
     if new_password and not 8 <= len(new_password) <= 64:
         conn.close()
         flash('Пароль должен содержать от 8 до 64 символов')
-        return redirect(url_for('index'))
+        return redirect(request.referrer or url_for('index'))
     if new_password:
         conn.execute('UPDATE users SET password_hash = ? WHERE id = ?', (generate_password_hash(new_password), session['user_id']))
+    if 'prefs_form' in request.form:
+        conn.execute('UPDATE users SET prefs=? WHERE id=?',(updates.settings(),session['user_id']))
     default_view = request.form.get('default_view', 'board')
+    if default_view not in ('today','board','list','calendar','gantt'): default_view='board'
     sound_enabled = 1 if request.form.get('sound_enabled') else 0
     sound_volume = int(request.form.get('sound_volume', 50))
     deadline_hours = int(request.form.get('deadline_notify_hours', 1))
     conn.execute('UPDATE users SET default_view=?, sound_enabled=?, sound_volume=?, deadline_notify_hours=? WHERE id=?', 
                  (default_view, sound_enabled, sound_volume, deadline_hours, session['user_id']))
     conn.commit(); conn.close()
+    flash('Настройки сохранены')
     return redirect(request.referrer or url_for('index'))
 
 @app.route("/delete_account")
@@ -535,15 +523,30 @@ def api_notifications():
     if 'user_id' not in session: return jsonify([])
     conn = db.get_db_connection()
     now = app_now().isoformat(timespec='minutes')
-    notifs = conn.execute('SELECT * FROM notifications WHERE user_id = ? AND (remind_at IS NULL OR remind_at <= ?) ORDER BY id DESC LIMIT 20', (session['user_id'], now)).fetchall()
+    uid=session['user_id']
+    sync_due_date_notifications(conn,uid)
+    prefs=updates.prefs(conn.execute('SELECT prefs FROM users WHERE id=?',(uid,)).fetchone())
+    quiet=updates.silent(prefs,app_now())
+    rows=conn.execute('''SELECT * FROM notifications WHERE user_id=? AND web=1
+        AND (remind_at IS NULL OR remind_at<=?) ORDER BY coalesce(remind_at,created_at) DESC,id DESC LIMIT 50''',(uid,now))
+    data=[dict(r,quiet=quiet) for r in rows if r['kind']+'web' not in prefs['off'] and r['pid'] not in prefs['mute']]
     conn.close()
-    return jsonify([dict(ix) for ix in notifs])
+    return jsonify(data)
+
+
+@app.post('/api/notices/<int:nid>/hide')
+def hide_notice(nid):
+    with closing(db.get_db_connection()) as c:
+        c.execute('UPDATE notifications SET web=0 WHERE user_id=? AND (?=0 OR id=?) AND (remind_at IS NULL OR remind_at<=?)',
+                  (session.get('user_id'),nid,nid,app_now().isoformat(timespec='minutes')))
+        c.commit()
+    return jsonify(success=True)
 
 @app.route("/api/mark_notifications_read", methods=['POST'])
 def mark_notifications_read():
     if 'user_id' not in session: return jsonify({"error": "Unauthorized"}), 401
     conn = db.get_db_connection()
-    conn.execute('UPDATE notifications SET is_read = 1 WHERE user_id = ?', (session['user_id'],))
+    conn.execute('UPDATE notifications SET is_read = 1 WHERE user_id = ? AND (remind_at IS NULL OR remind_at<=?)', (session['user_id'],app_now().isoformat(timespec='minutes')))
     conn.commit(); conn.close()
     return jsonify({"success": True})
 
@@ -609,11 +612,15 @@ def bot_due_notifications():
         return error
     conn = db.get_db_connection()
     sync_due_date_notifications(conn)
+    def allowed(raw,kind,pid):
+        p=updates.prefs({'prefs':raw})
+        return not updates.silent(p,app_now()) and kind+'tg' not in p['off'] and pid not in p['mute']
+    conn.create_function('delivery',3,allowed)
     due = conn.execute('''SELECT n.id, n.message, n.remind_at, n.created_at, u.telegram_id
                           FROM notifications n JOIN users u ON u.id = n.user_id
                           WHERE n.telegram_reminder = 1 AND n.telegram_sent = 0
                             AND (n.remind_at IS NULL OR n.remind_at <= ?)
-                            AND u.telegram_id IS NOT NULL
+                            AND u.telegram_id IS NOT NULL AND delivery(u.prefs,n.kind,n.pid)
                           ORDER BY COALESCE(n.remind_at, n.created_at) LIMIT 50''',
                        (app_now().isoformat(timespec='minutes'),)).fetchall()
     conn.close()
@@ -697,8 +704,10 @@ def index():
                            WHERE t.id IN ({task_scope_sql})'''
     visible_task_params = [session['user_id'], *task_params]
     task_query_params = [session['user_id'], *task_params]
-    tasks = conn.execute(f'''SELECT t.*, p.project_type, creator.username AS creator_name, assignee.username AS assignee_name,
-                                    pm.role AS member_role, pm.can_delete_tasks, pm.can_create_tasks,
+    tasks = conn.execute(f'''SELECT t.*, (SELECT count(*) FROM comments WHERE tid=t.id) AS comments,
+                                    EXISTS(SELECT 1 FROM task_assignees WHERE task_id=t.id AND user_id=pm.user_id) AS mine,
+                                    p.project_type, creator.username AS creator_name, assignee.username AS assignee_name,
+                                    pm.role AS member_role, pm.can_assign_tasks AS may_assign, pm.can_delete_tasks, pm.can_create_tasks,
                                     pm.can_manage_labels
                              FROM tasks t LEFT JOIN users creator ON creator.id = t.user_id
                              LEFT JOIN projects p ON p.id = t.project_id
@@ -758,12 +767,14 @@ def index():
         progress = (int(sum(1 for subtask in task_subtasks if subtask['is_done']) / len(task_subtasks) * 100)
                     if task_subtasks else None)
         is_overdue = False
-        if task['due_date'] and task['status'] != 'done' and task['due_date'] < today: is_overdue = True
+        if task['due_date'] and task['status'] != 'done' and (task['due_date'] < today or task['due_date']==today and task['due_time'] and task['due_time']<=app_now().strftime('%H:%M')): is_overdue = True
         if task['status'] == 'in_progress': stats['in_progress'] += 1
         if task['status'] == 'done': stats['done'] += 1
         if is_overdue: stats['overdue'] += 1
             
         processed_tasks.append({
+            'comments':task['comments'],'mine':task['mine'],'completed':task['completed'],'team_pin':task['team_pin'],
+            'can_assign':task['project_type']=='team' and (task['member_role']=='owner' or task['may_assign']),
             'id': task['id'], 'title': task['title'], 'estimated_min': task['estimated_min'],
             'project_id': task['project_id'], 'priority': task['priority'], 'due_date': task['due_date'],
             'due_time': task['due_time'],
@@ -785,6 +796,8 @@ def index():
             'is_user_active': task['id'] in user_active_tasks
         })
 
+    updates.decorate(conn,processed_tasks,session['user_id'])
+    home=updates.dashboard(conn,session['user_id'],processed_tasks,app_now()) if current_view=='today' else None
     graphs = {}
     enabled = {r[0] for r in conn.execute('SELECT id FROM projects WHERE branches=1 OR dependencies=1')}
     visible = {t['id']:t for t in processed_tasks}
@@ -814,7 +827,7 @@ def index():
     for t in processed_tasks:
         board[t['status'] if t['status'] in ALLOWED_STATUSES else 'todo'].append(t)
 
-    return render_template('index.html', board=board, all_tasks=processed_tasks, projects=projects, 
+    return render_template('index.html', home=home, board=board, all_tasks=processed_tasks, projects=projects, 
                            current_project=current_project, current_label=current_label, current_view=current_view, 
                            search_query=search_query, all_labels=labels, team_labels=team_labels, stats=stats, user_settings=user,
                            project_access=project_access, project_members=project_members,
@@ -897,7 +910,12 @@ def team_project(project_id):
     roles = conn.execute('''SELECT * FROM project_roles WHERE project_id = ? ORDER BY is_default DESC, name''',
                          (project_id,)).fetchall()
     team_labels = conn.execute('SELECT * FROM labels WHERE project_id = ? ORDER BY name', (project_id,)).fetchall()
-    events = conn.execute('SELECT * FROM team_events WHERE project_id=? ORDER BY id DESC LIMIT 100',
+    events = conn.execute('''SELECT * FROM team_events WHERE project_id=? AND
+        (action LIKE '%роль%' OR action LIKE '%роли%' OR action LIKE 'Роль %' OR action LIKE 'Мут%'
+        OR action LIKE 'Исключение%' OR action LIKE 'Вступление%' OR action LIKE 'Передача%'
+        OR action LIKE 'Выход%' OR action LIKE 'Архивация%' OR action LIKE 'Восстановление проекта%'
+        OR action LIKE 'Изменены настройки%' OR action LIKE 'Настройки проекта%' OR action LIKE 'Проект создан%'
+        OR action LIKE 'Запуск до%' OR action LIKE 'Приглашение для%') ORDER BY id DESC LIMIT 100''',
                           (project_id,)).fetchall()
     conn.close()
     return render_template('team_project.html', project=access, members=members, events=events, now=int(time.time()),
@@ -1064,11 +1082,7 @@ def invite_to_team(project_id):
                     ON CONFLICT(project_id, invited_user_id) DO UPDATE SET
                       invited_by = excluded.invited_by, status = 'pending', created_at = CURRENT_TIMESTAMP''',
                  (project_id, invitee['id'], session['user_id']))
-    conn.execute('''INSERT INTO notifications
-                    (user_id, message, created_at, telegram_reminder, telegram_sent)
-                    VALUES (?, ?, ?, 1, 0)''',
-                 (invitee['id'], f"Приглашение в командный проект «{access['name']}»",
-                  app_now().isoformat(timespec='minutes')))
+    updates.notify(conn,invitee['id'],'invite','Приглашение · '+access['name'],app_now().isoformat(),project_id,target='/team-invitations')
     log_team(conn, project_id, f"Приглашение для @{username}")
     conn.commit(); conn.close()
     flash(f'Приглашение отправлено пользователю {username}')
@@ -1135,6 +1149,7 @@ def update_team_member_permissions(project_id, member_id):
                   project_id, member_id))
     if not updated.rowcount:
         conn.close(); return 'Участник не найден', 404
+    updates.notify(conn,member_id,'role','Новая роль · '+role['name']+' · '+access['name'],app_now().isoformat(),project_id,target=f'/team/{project_id}')
     log_team(conn, project_id, f"Роль @{nick(conn, member_id)} → {role['name']}")
     conn.commit(); conn.close()
     flash('Права участника обновлены')
@@ -1293,6 +1308,8 @@ def post_team_message(project_id):
     names = {m[1].lower() for m in MENTION.finditer(body)}
     if names:
         people = roster(conn, project_id) if access['allow_mentions'] else {}
+        for n in names & people.keys():
+            updates.notify(conn,people[n]['id'],'mention','Упоминание в чате · '+access['name'],app_now().isoformat(),project_id,target=f'/?project_id={project_id}#chat-{project_id}')
         conn.executemany('INSERT INTO mentions VALUES (?,?)',
                          [(sent.lastrowid,people[n]['id']) for n in names if n in people])
     conn.commit(); conn.close()
@@ -1316,6 +1333,7 @@ def assign_team_task(project_id, task_id):
     log_team(conn, project_id, f"Ответственные · {task['title']} → " + (', '.join(nick(conn,u) for u in ids) or 'никто'))
     conn.commit(); conn.close()
     flash('Ответственный обновлён')
+    if request.form.get('quick'):return redirect(request.referrer or url_for('index'))
     return redirect(url_for('task_detail', task_id=task_id))
 
 @app.route('/team/<int:project_id>/messages/<int:message_id>/delete', methods=['POST'])
@@ -1395,6 +1413,7 @@ def remove_team_member(project_id, member_id):
                  (project_id, member_id))
     conn.execute("DELETE FROM project_invitations WHERE project_id = ? AND invited_user_id = ?",
                  (project_id, member_id))
+    updates.notify(conn,member_id,'remove','Вы исключены · '+access['name'],app_now().isoformat(),project_id,target='/')
     log_team(conn, project_id, f"Исключение @{nick(conn, member_id)}")
     conn.commit(); conn.close()
     return redirect(url_for('team_project', project_id=project_id, _anchor='members'))
@@ -1618,7 +1637,7 @@ def task_links(task_id):
             event = 'Удалена зависимость · '+g.nodes[target]['title']
         else: return 'Действие недоступно',403
         workflow.validate(conn,pid)
-        log_team(conn,pid,event+' · '+task['title'])
+        if action=='override': log_team(conn,pid,event+' · '+task['title'])
         g.reconcile(conn,app_now().isoformat(),log_team)
         conn.commit()
     except ValueError as exc:
@@ -1654,11 +1673,17 @@ def task_detail(task_id):
     all_labels, team_labels = visible_labels(conn, project_access)
     task_label_ids = {row[0] for row in conn.execute('SELECT label_id FROM task_labels WHERE task_id=?', (task_id,))}
     assigned = {row[0] for row in conn.execute('SELECT user_id FROM task_assignees WHERE task_id=?', (task_id,))}
+    discussion=[]
+    if team_members:
+        people=roster(conn,task['project_id']) if project_access['allow_mentions'] else {}
+        for r in conn.execute('''SELECT c.*,u.username,p.body AS quote FROM comments c JOIN users u ON u.id=c.uid
+            LEFT JOIN comments p ON p.id=c.parent AND p.tid=c.tid WHERE c.tid=? ORDER BY c.id''',(task_id,)):
+            discussion.append(dict(r,formatted=highlight(r['body'],people)))
     conn.close()
-    
+
     total_seconds, _ = get_task_seconds(task_id, sessions)
     is_active = any(s['ended_at'] is None and s['user_id'] == session['user_id'] for s in sessions)
-    return render_template('task_detail.html', task=task, graph=graph, structure=structure_access(project_access), safe_description=clean_description(task['description']), spent_str=f"{total_seconds // 60} мин {total_seconds % 60} сек",
+    return render_template('task_detail.html', task=task, discussion=discussion, can_comment=bool(team_members and workflow.can_post(project_access) and (project_access['role']=='owner' or project_access['muted_until']<=time.time())), graph=graph, structure=structure_access(project_access), safe_description=clean_description(task['description']), spent_str=f"{total_seconds // 60} мин {total_seconds % 60} сек",
                            is_active=is_active, subtasks=subtasks, projects=projects, sessions=sessions,
                            assigned=assigned, all_labels=all_labels, team_labels=team_labels, task_label_ids=task_label_ids,
                            project_access=project_access, team_members=team_members,
@@ -1679,7 +1704,8 @@ def update_task(task_id):
         return "Задача не найдена", 404
     if not can_edit_task(conn, task, session['user_id']):
         conn.close(); return "У вас только права на просмотр этой задачи", 403
-    project_id = request.form.get('project_id', type=int) or None
+    quick=request.form.get('quick')
+    project_id = task['project_id'] if quick=='date' else request.form.get('project_id', type=int) or None
     destination = get_project_access(conn, project_id, session['user_id']) if project_id else None
     if project_id and not destination:
         conn.close(); return "Проект не найден", 404
@@ -1696,18 +1722,38 @@ def update_task(task_id):
         if linked:
             conn.close(); flash('Перед переносом отдели задачу от ветки и убери зависимости')
             return redirect(url_for('task_detail',task_id=task_id))
+        if conn.execute('SELECT 1 FROM comments WHERE tid=?',(task_id,)).fetchone():
+            conn.close(); flash('Нельзя перенести обсуждение в другой проект. Задача осталась на месте.')
+            return redirect(url_for('task_detail',task_id=task_id))
         log_team(conn, task['project_id'], 'Перенос из проекта · ' + task['title'])
         set_assignees(conn, task_id, [])
         conn.execute('''DELETE FROM task_labels WHERE task_id=? AND label_id IN
                         (SELECT id FROM labels WHERE project_id IS NOT NULL)''', (task_id,))
-    conn.execute('''UPDATE tasks SET title=?, description=?, project_id=?, priority=?, due_date=?, due_time=?, estimated_min=?, recurrence=?
-                    WHERE id=?''',
-                 (request.form['title'], clean_description(request.form.get('description', '')), project_id,
-                  request.form['priority'], request.form.get('due_date', ''),
-                  request.form.get('due_time', '') if request.form.get('due_date') else '', est_min,
-                  request.form.get('recurrence', 'none'), task_id))
-    log_team(conn, project_id, 'Изменение задачи · ' + request.form['title'])
+    if quick=='move':
+        conn.execute('UPDATE tasks SET project_id=? WHERE id=?',(project_id,task_id))
+    elif quick=='date':
+        date=request.form.get('due_date','')
+        clock=request.form.get('due_time','') if date else ''
+        try:
+            if date: datetime.date.fromisoformat(date)
+            if clock: datetime.time.fromisoformat(clock)
+        except ValueError:
+            conn.close(); abort(400)
+        conn.execute('UPDATE tasks SET due_date=?,due_time=? WHERE id=?',(date,clock,task_id))
+    else:
+        conn.execute('''UPDATE tasks SET title=?, description=?, project_id=?, priority=?, due_date=?, due_time=?, estimated_min=?, recurrence=?
+                        WHERE id=?''',
+                     (request.form['title'], clean_description(request.form.get('description', '')), project_id,
+                      request.form['priority'], request.form.get('due_date', ''),
+                      request.form.get('due_time', '') if request.form.get('due_date') else '', est_min,
+                      request.form.get('recurrence', 'none'), task_id))
+    if quick!='move' and task['gantt_start'] and task['gantt_start']>request.form.get('due_date',''):
+        conn.execute('UPDATE tasks SET gantt_start=NULL WHERE id=?',(task_id,))
+    if quick!='move' and (task['due_date'] or '',task['due_time'] or '')!=(request.form.get('due_date',''),request.form.get('due_time','')):
+        for uid in updates.recipients(conn,task_id):
+            updates.notify(conn,uid,'change','Изменён срок · '+request.form.get('title',task['title']),app_now().isoformat(),project_id,task_id)
     conn.commit(); conn.close()
+    if quick:return redirect(request.referrer or url_for('index'))
     return redirect(url_for('task_detail', task_id=task_id))
 
 @app.route("/api/move_task/<int:task_id>/<string:new_status>", methods=['POST'])
@@ -1729,7 +1775,8 @@ def api_move_task(task_id, new_status):
     if graph.children.get(task_id) and new_status=='done' and (
             graph.nodes[task_id]['unchecked'] or any(graph.nodes[c]['status']!='done' for c in graph.children[task_id])):
         conn.close(); return jsonify(error='Сначала заверши ветку и список подзадач'),409
-    conn.execute('UPDATE tasks SET status = ? WHERE id = ?', (new_status, task_id))
+    if task['status']!=new_status:
+        conn.execute('UPDATE tasks SET status=?,completed=? WHERE id=?',(new_status,app_now().date().isoformat() if new_status=='done' else None,task_id))
     if new_status == 'done' and task['recurrence'] != 'none' and task['status'] != 'done':
         new_date = app_now().date()
         if task['due_date']: new_date = datetime.datetime.strptime(task['due_date'], '%Y-%m-%d').date()
@@ -1753,7 +1800,12 @@ def api_calendar_tasks():
     if 'user_id' not in session: return jsonify([])
     conn = db.get_db_connection()
     scope_sql, params = accessible_tasks_query(session['user_id'])
-    tasks = conn.execute(f'SELECT id, title, due_date, status FROM tasks WHERE due_date != "" AND id IN ({scope_sql})', params).fetchall()
+    sql=f'SELECT id,title,due_date,status FROM tasks WHERE due_date!="" AND id IN ({scope_sql})'
+    pid=request.args.get('project_id',type=int)
+    if pid:
+        sql+=' AND project_id=?'
+        params=(*params,pid)
+    tasks=conn.execute(sql,params).fetchall()
     conn.close()
     events = [{'id': t['id'], 'title': t['title'], 'start': t['due_date'], 'backgroundColor': '#10b981' if t['status']=='done' else '#f59e0b' if t['status']=='in_progress' else '#3b82f6', 'url': f'/task/{t["id"]}'} for t in tasks]
     return jsonify(events)
@@ -1763,30 +1815,65 @@ def api_gantt_tasks():
     if 'user_id' not in session: return jsonify([])
     conn = db.get_db_connection()
     scope_sql, params = accessible_tasks_query(session['user_id'])
-    query = f"SELECT id,project_id,title,due_date,status FROM tasks WHERE due_date!='' AND id IN ({scope_sql})"
+    query = f"""SELECT t.*,p.project_type,pm.role AS member_role FROM tasks t
+                LEFT JOIN projects p ON t.project_id=p.id
+                LEFT JOIN project_members pm ON pm.project_id=t.project_id AND pm.user_id=?
+                WHERE t.due_date!='' AND t.id IN ({scope_sql}) AND coalesce(p.archived,0)=0"""
+    params.insert(0,session['user_id'])
     pid = request.args.get('project_id',type=int)
     if pid:
-        query += ' AND project_id=?'
-        params = (*params,pid)
-    tasks = {r['id']:r for r in conn.execute(query,params)}
+        query += ' AND t.project_id=?'
+        params.append(pid)
+    tasks = {r['id']:r for r in conn.execute(query+' ORDER BY t.due_date,t.id',params)}
     graphs = {p:workflow.Graph(conn,p) for p in {t['project_id'] for t in tasks.values()}}
-    conn.close()
     gantt_tasks = []
+    editable = {}
+    today = app_now().date().isoformat()
     def append(i,level):
         t = tasks[i]
-        g = graphs[t['project_id']]
+        pid = t['project_id']
+        if pid not in editable:
+            editable[pid] = can_edit_task(conn,t,session['user_id'])
+        g = graphs[pid]
         info = g.info(i)
         progress = {'done':100,'in_progress':50,'review':80}.get(t['status'],0)
         if info['branch_total']: progress = round(100*info['branch_done']/info['branch_total'])
-        gantt_tasks.append(dict(id=str(i),name='↳ '*level+str(escape(t['title'])),
-            start=min(t['due_date'],app_now().date().isoformat()),end=t['due_date'],progress=progress,
-            dependencies=','.join(str(r) for r in g.needs[i] if r in tasks),
-            custom_class='blocked-bar' if info['locked'] else ''))
-        for c in g.children[i]:
-            if c in tasks: append(c,level+1)
+        parent = g.parent.get(i)
+        gantt_tasks.append(dict(id=i,name=t['title'],level=level,parent=parent,
+            parentName=g.nodes[parent]['title'] if parent else '',editable=editable[pid],
+            start=min(t['gantt_start'] or today,t['due_date']),end=t['due_date'],progress=progress,
+            dependencies=[r for r in g.needs[i] if r in tasks],locked=info['locked'],
+            total=info['branch_total'],done=info['branch_done']))
+        for child in g.children[i]:
+            if child in tasks: append(child,level+1)
     for i,t in tasks.items():
         if graphs[t['project_id']].parent.get(i) not in tasks: append(i,0)
+    conn.close()
     return jsonify(gantt_tasks)
+
+@app.post('/api/gantt_tasks/<int:tid>')
+def gantt_dates(tid):
+    uid=session.get('user_id')
+    if not uid: abort(401)
+    try:
+        start=datetime.date.fromisoformat(request.form['start'])
+        end=datetime.date.fromisoformat(request.form['end'])
+    except ValueError:
+        abort(400)
+    if start>end: abort(400)
+    from contextlib import closing
+    with closing(db.get_db_connection()) as conn, conn:
+        conn.execute('BEGIN IMMEDIATE')
+        task=get_accessible_task(conn,tid,uid)
+        if not task: abort(404)
+        if not can_edit_task(conn,task,uid): abort(403)
+        if task['due_date']!=request.form.get('oldEnd') or min(task['gantt_start'] or app_now().date().isoformat(),task['due_date'])!=request.form.get('oldStart'):
+            abort(409)
+        conn.execute('UPDATE tasks SET gantt_start=?,due_date=? WHERE id=?',(start.isoformat(),end.isoformat(),tid))
+        if end.isoformat()!=task['due_date']:
+            for recipient in updates.recipients(conn,tid):
+                updates.notify(conn,recipient,'change','Изменён срок · '+task['title'],app_now().isoformat(),task['project_id'],tid)
+    return jsonify(ok=True)
 
 @app.route("/api/add_label_to_task/<int:task_id>/<int:label_id>", methods=['POST'])
 def api_add_label_to_task(task_id, label_id):
@@ -2009,6 +2096,9 @@ def admin_panel():
     total_tasks = conn.execute('SELECT COUNT(*) FROM tasks WHERE is_deleted = 0').fetchone()[0]
     conn.close()
     return render_template('admin.html', users=users, total_users=total_users, total_tasks=total_tasks)
+
+import sys, workspace
+workspace.install(app, sys.modules[__name__])
 
 if __name__ == "__main__":
     if os.environ.get('WERKZEUG_RUN_MAIN') == 'true':

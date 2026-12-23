@@ -1,0 +1,10 @@
+<div class="today-grid">
+<section class="glass-panel plan"><small>{{ home.date }}</small><h2>Привет, {{ pref.name or session.username }}!</h2>
+<p>Готово сегодня · {{ home.done }} из {{ home.day|length + home.late|length }}</p>
+<progress value="{{ home.done }}" max="{{ [1,home.day|length + home.late|length]|max }}"></progress></section>
+{% for k,v in options.WIDGETS.items() if k not in pref.widgets %}
+<section class="glass-panel daily-{{ k }}"><h3><i class="ph ph-{{ {'late':'warning-circle','day':'sun','pins':'push-pin','soon':'calendar-blank','reminders':'bell','week':'chart-bar'}[k] }}"></i>{{ v }}{% if k!='week' %}<small>{{ home[k]|length }}</small>{% endif %}</h3>
+{% if k=='week' %}<small>Выполнено за семь дней</small><div class="week-bars">{% for date,n in home.week %}<span>{{ n }}<i style="height:{{ 3 + n*60/([1,home.week|map(attribute=1)|max]|max) }}px"></i>{{ date }}</span>{% endfor %}</div>
+{% elif k=='reminders' %}{% for r in home.reminders %}<p>{{ r.message }} · {{ r.remind_at|replace('T',' ') }}</p>{% else %}<small>Нет напоминаний</small>{% endfor %}
+{% else %}{% for t in home[k] %}<a href="/task/{{ t.id }}"><i class="ph ph-{{ 'check-circle' if t.status=='done' else 'lock' if t.locked else 'circle' }}"></i> {{ t.title }} <small>{{ t.due_date or '' }} {{ t.due_time or '' }}</small></a>{% else %}<small>Нет задач</small>{% endfor %}{% endif %}
+</section>{% endfor %}</div>

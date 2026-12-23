@@ -134,7 +134,8 @@
         };
     }
 
-    document.querySelectorAll('.team-workspace select').forEach(select => {
+    window.tmSelect = select => {
+        if(select.hidden)return;
         const wrap = document.createElement('div');
         wrap.className = 'tm-select';
         const trigger = document.createElement('button');
@@ -156,6 +157,7 @@
             item.disabled = option.disabled || (select.required && !option.value);
             item.onclick = () => {
                 select.value = option.value;
+                select.dispatchEvent(new Event('input',{bubbles:true}));
                 select.dispatchEvent(new Event('change', {bubbles:true}));
                 close();
                 trigger.focus();
@@ -178,7 +180,7 @@
         }
         trigger.onclick = () => menu.hidden ? open() : close();
         wrap.onkeydown = event => {
-            if (event.key === 'Escape') { close(); trigger.focus(); }
+            if (event.key === 'Escape' && !menu.hidden) { event.stopPropagation(); close(); trigger.focus(); }
             if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
             event.preventDefault();
             if (menu.hidden) return open();
@@ -187,8 +189,12 @@
         };
         wrap.onfocusout = e => { if (!wrap.contains(e.relatedTarget)) close(); };
         document.addEventListener('click', e => { if (!wrap.contains(e.target) && !menu.hidden) close(); });
+        select.addEventListener('change',close);
+        select.form?.addEventListener('reset',()=>queueMicrotask(close));
         close();
-    });
+    };
+    document.querySelectorAll('.team-workspace select, .prefs-scroll select').forEach(window.tmSelect);
+
 
     document.querySelectorAll('.team-label-color-select').forEach(select => {
         const trigger = select.querySelector('.team-label-color-trigger');
@@ -450,7 +456,7 @@
         });
         renderInbox();
         window.setInterval(() => {
-            if (document.hidden) return;
+            if (document.hidden || !chats.length) return;
             if (current && inboxOverlay.classList.contains('is-open') && feed.scrollHeight - feed.scrollTop - feed.clientHeight < 24) loadMessages();
             else renderInbox();
         }, 30000);

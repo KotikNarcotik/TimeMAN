@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800">
+<defs>
+ <radialGradient id="halo">
+  <stop stop-color="#faf0ff"/><stop offset=".23" stop-color="#ffb88b" stop-opacity=".85"/>
+  <stop offset=".38" stop-color="#cd7769" stop-opacity=".42"/><stop offset=".68" stop-color="#7654c4" stop-opacity=".22"/><stop offset="1" stop-color="#4338a9" stop-opacity="0"/>
+ </radialGradient>
+ <radialGradient id="shadow">
+  <stop stop-color="#0b102b"/><stop offset=".8" stop-color="#141431"/><stop offset=".96" stop-color="#352648"/><stop offset="1" stop-color="#ffc89e"/>
+ </radialGradient>
+ <linearGradient id="silk">
+  <stop stop-color="#8f7af0" stop-opacity="0"/><stop offset=".24" stop-color="#da8680" stop-opacity=".5"/>
+  <stop offset=".38" stop-color="#ffc084"/><stop offset=".49" stop-color="#fff3d5"/>
+  <stop offset=".58" stop-color="#ffdaaf"/><stop offset=".8" stop-color="#e78c79" stop-opacity=".6"/>
+  <stop offset="1" stop-color="#a578dc" stop-opacity="0"/>
+ </linearGradient>
+ <filter id="blur" x="-30%" y="-100%" width="160%" height="300%"><feGaussianBlur stdDeviation="11"/></filter>
+ <filter id="haze" x="-30%" y="-200%" width="160%" height="500%"><feGaussianBlur stdDeviation="28"/></filter>
+ <path id="arch" d="M45 392 C340 385 407 387 472 338 C530 245 684 240 733 345 C772 389 855 392 1155 394"/>
+ <path id="veil" d="M0 399 C345 379 379 387 506 409 Q590 426 707 404 C798 390 881 390 1200 400"/>
+ <path id="echo" d="M115 396 C416 396 450 421 510 480 Q602 559 695 475 C755 416 806 402 1085 396"/>
+</defs>
+<g transform="rotate(-13 600 400)">
+ <ellipse cx="600" cy="400" rx="480" ry="380" fill="url(#halo)"/>
+ <g fill="none" stroke="url(#silk)">
+  <use href="#arch" stroke-width="46" filter="url(#haze)"/>
+  <use href="#echo" stroke-width="26" filter="url(#blur)" opacity=".55"/>
+  <use href="#arch" stroke-width="14" filter="url(#blur)"/>
+  <use href="#arch" stroke-width="3" opacity=".8"/>
+  <use href="#arch" transform="translate(0 -11)" opacity=".56"/>
+  <use href="#echo" stroke-width="2" opacity=".5"/>
+ </g>
+ <circle cx="600" cy="396" r="115" fill="url(#shadow)"/>
+ <g fill="none" stroke="url(#silk)">
+  <use href="#veil" filter="url(#haze)" stroke-width="45"/>
+  <use href="#veil" filter="url(#blur)" stroke-width="16"/>
+  <use href="#veil" stroke-width="4"/>
+  <use href="#veil" transform="translate(0 7)" stroke-width="2"/>
+  <use href="#veil" transform="translate(0 -6)" opacity=".75"/>
+  <ellipse cx="600" cy="400" rx="439" ry="36" opacity=".46"/>
+  <ellipse cx="600" cy="400" rx="506" ry="44" opacity=".3"/>
+ </g>
+</g></svg>

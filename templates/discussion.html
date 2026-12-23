@@ -1,0 +1,14 @@
+<section class="glass-panel team-panel" id="discussion"><h3>Обсуждение · {{ discussion|length }}</h3>
+<div class="thread">{% for msg in discussion %}
+<article id="comment-{{ msg.id }}"><strong>@{{ msg.username }}</strong> <small>{{ msg.created }} {{ '· изменено' if msg.edited }}</small>
+{% if msg.quote %}<a href="#comment-{{ msg.parent }}">↳ {{ msg.quote|truncate(90) }}</a>{% endif %}
+<p>{{ msg.formatted }}</p><div class="flow-line">
+{% if can_comment %}<button class="btn-icon" data-reply="{{ msg.id }}" data-user="{{ msg.username }}" title="Ответить"><i class="ph ph-arrow-bend-up-left"></i></button>{% endif %}
+{% if msg.uid==session.user_id %}
+{% if can_comment %}<button class="btn-icon" data-edit="{{ msg.id }}" title="Изменить"><i class="ph ph-pencil-simple"></i></button>{% endif %}
+{% if project_access.own_delete or project_access.role=='owner' %}<form method="post" action="/task/{{ task.id }}/comments" data-confirm-message="Удалить комментарий?"><input type="hidden" name="id" value="{{ msg.id }}"><input type="hidden" name="delete" value="1"><button class="btn-icon" title="Удалить"><i class="ph ph-trash"></i></button></form>{% endif %}
+{% endif %}</div></article>{% else %}<small>Здесь можно обсудить задачу с командой.</small>{% endfor %}</div>
+{% if can_comment %}<form class="flow-form" method="post" id="composer-task" action="/task/{{ task.id }}/comments">
+<input type="hidden" name="parent"><input type="hidden" name="id"><span hidden><b></b> <button type="reset" class="btn-secondary">Отмена</button></span>
+<textarea required name="body" maxlength="1200" placeholder="Комментарий{% if project_access.allow_mentions %} или @логин{% endif %}"></textarea><button class="btn-primary">Отправить</button></form>
+{% else %}<small>Доступно только чтение</small>{% endif %}</section>

@@ -231,6 +231,8 @@ def init_db(create=False):
         DELETE FROM team_events WHERE project_id=OLD.id; END''')
     conn.execute('CREATE TABLE IF NOT EXISTS installation (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
     conn.execute("INSERT OR IGNORE INTO installation VALUES ('generation',hex(randomblob(16)))")
+    import updates
+    updates.migrate(conn)
     from workflow import migrate
     migrate(conn)
     conn.commit()

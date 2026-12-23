@@ -1,0 +1,96 @@
+<div class="modal-overlay" id="settings-modal">
+<div class="modal-content tm-settings">
+<div class="modal-header"><h2>Настройки</h2><button class="btn-icon" data-help title="Как пользоваться TimeMAN" type="button"><i class="ph ph-question"></i></button><button type="button" class="modal-close" data-close-settings>×</button></div>
+<form action="/update_settings" method="post" id="prefs-form">
+<input type="hidden" name="prefs_form" value="1">
+<div class="prefs-body">
+<nav>{% for t in ['Аккаунт','Основные','Оформление','Уведомления','Telegram','Приватность'] %}
+<button type="button" data-tab="{{ loop.index }}">{{ t }}</button>{% endfor %}</nav>
+<div class="prefs-scroll">
+<section data-section="1">
+<a href="/me" class="btn-secondary">Мой профиль · @{{ session.username }}</a>
+<label>Отображаемое имя<input name="display_name" maxlength="36" placeholder="{{ session.username }}" value="{{ pref.name }}"></label>
+<label>Сменить пароль<input type="password" name="new_password" minlength="8" maxlength="64" autocomplete="new-password" placeholder="Новый пароль от 8 символов"></label>
+<small>Оставь поле пустым, чтобы сохранить текущий пароль.</small>
+<a href="/delete_account" class="remove-account" data-ask="Безвозвратно удалить аккаунт и все личные задачи?"><i class="ph ph-trash"></i>Удалить аккаунт</a>
+</section>
+<section data-section="2" hidden>
+<label>Стартовая страница<select name="default_view">{% for k,t in [('today','Сегодня'),('board','Доска'),('list','Список'),('calendar','Календарь'),('gantt','Гант')] %}<option value="{{ k }}" {{ 'selected' if user_settings.default_view==k }}>{{ t }}</option>{% endfor %}</select></label>
+<h4>Блоки страницы «Сегодня»</h4>
+{% for k,v in options.WIDGETS.items() %}<label><input type="checkbox" name="widget" value="{{ k }}" {{ 'checked' if k not in pref.widgets }}>{{ v }}</label>{% endfor %}
+<small>Русский · 24 часа · {{ config.APP_TIMEZONE }}</small>
+</section>
+<section data-section="3" hidden>
+<label>Тема<select name="theme">{% for k,v in [('local','Как на этом устройстве'),('system','Системная'),('light','Светлая'),('dark','Тёмная')] %}<option value="{{ k }}" {{ 'selected' if pref.theme==k }}>{{ v }}</option>{% endfor %}</select></label>
+<strong>Цвет акцента</strong>
+<div class="swatches">{% for color in options.COLORS %}<input aria-label="{{ ['Фиолетовый','Синий','Бирюзовый','Зелёный','Оранжевый','Красный','Розовый','Графит'][loop.index0] }}" type="radio" name="accent" value="{{ loop.index0 }}" style="--swatch:{{ color }}" {{ 'checked' if pref.accent==loop.index0 }}>{% endfor %}</div>
+<strong>Фон</strong><div class="scenes">{% for title in options.BACKGROUNDS %}<label><input type="radio" name="bg" value="{{ loop.index0 }}" {{ 'checked' if pref.bg==loop.index0 }}>{{ title }}</label>{% endfor %}</div>
+<label>Интенсивность фона<input type="range" name="intensity" value="{{ pref.intensity }}"></label>
+<label>Плотность стекла<input type="range" min="35" max="95" name="glass" value="{{ pref.glass }}"></label>
+{% for k,v in options.FIELDS.items() %}<label><input type="checkbox" name="hide" value="{{ k }}" {{ 'checked' if k in pref.hide }}>{{ v }}</label>{% endfor %}
+<button class="btn-secondary" type="button" data-reset-look>Вернуть стандартное оформление</button>
+</section>
+<section data-section="4" hidden>
+<div class="notify-groups">
+<div class="notify-head"><strong>Уведомления</strong><span>Сайт</span><span>Telegram</span></div>
+{% for title,keys in [('Сроки и напоминания',['deadline','overdue','reminder','change']),('Задачи и ветки',['assign','unlock','branch']),('Обсуждения',['comment','reply','mention']),('Команда',['invite','role','remove'])] %}
+<div class="notify-group">
+<div class="notify-head">
+<button type="button" aria-expanded="false" aria-controls="notify-{{ loop.index }}"><i class="ph ph-caret-right"></i>{{ title }}</button>
+{% for ch in ['web','tg'] %}<input type="checkbox" data-channel="{{ ch }}" aria-label="{{ title }} · {{ 'Сайт' if ch=='web' else 'Telegram' }}">{% endfor %}
+</div>
+<div class="event-options" id="notify-{{ loop.index }}" hidden>
+{% for k in keys %}<span>{{ options.EVENTS[k] }}</span>{% for ch in ['web','tg'] %}<input type="checkbox" data-event="{{ ch }}" name="{{ k+ch }}" aria-label="{{ options.EVENTS[k] }} · {{ 'Сайт' if ch=='web' else 'Telegram' }}" {{ 'checked' if k+ch not in pref.off }}>{% endfor %}{% endfor %}
+</div></div>{% endfor %}
+</div>
+<label>До дедлайна, ч<input name="deadline_notify_hours" type="number" min="1" max="72" value="{{ user_settings.deadline_notify_hours }}"></label>
+<label><input name="dnd" type="checkbox" {{ 'checked' if pref.dnd }}>Не беспокоить</label>
+<details class="notify-fold"><summary><i class="ph ph-speaker-high"></i>Звук и мелодия</summary>
+<label><input name="sound_enabled" type="checkbox" {{ 'checked' if user_settings.sound_enabled }}>Звук на сайте</label>
+<label>Мелодия<select name="tone">{% for t in ['Роса','Стекло','Рассвет'] %}<option value="{{ loop.index0 }}" {{ 'selected' if loop.index0==pref.tone }}>{{ t }}</option>{% endfor %}</select></label>
+<label>Громкость<input type="range" name="sound_volume" value="{{ user_settings.sound_volume }}"></label>
+<button type="button" class="btn-secondary" data-test-tone>Проверить звук</button>
+</details>
+<details class="notify-fold"><summary><i class="ph ph-moon"></i>Тихие часы</summary>
+<label><input name="quiet" type="checkbox" {{ 'checked' if pref.quiet }}>Тихие часы</label>
+<div class="flow-line">С <input name="start" type="time" value="{{ pref.start }}"> до <input name="end" type="time" value="{{ pref.end }}"></div>
+<small>Без звука и всплывающих окон. Telegram доставит накопившиеся сообщения после паузы.</small>
+</details>
+{% for project in projects if project.project_type=='team' %}{% if loop.first %}<details class="notify-fold"><summary><i class="ph ph-bell-slash"></i>Отключить уведомления проектов</summary>{% endif %}<label><input name="mute" type="checkbox" value="{{ project.id }}" {{ 'checked' if project.id in pref.mute }}>{{ project.name }}</label>{% if loop.last %}</details>{% endif %}{% endfor %}
+</section>
+<section data-section="5" hidden>
+                <!-- TELEGRAM -->
+                <div class="settings-group" style="border-top: 1px solid var(--border-color); padding-top: 15px; margin-top: 15px;">
+                    <label>Telegram-бот</label>
+                    {% if user_settings['telegram_id'] %}
+                        <div style="color: #10b981; font-weight: bold; margin-bottom: 5px;">✅ Бот привязан!</div>
+                        <div style="font-size: 12px; color: var(--text-muted);">Создавай задачи кнопкой или сообщением. Кнопка «⏰ Напоминание» отправит сообщение в Telegram в выбранное время.</div>
+                    {% else %}
+                        <button type="button" class="btn-secondary" onclick="generateTgCode()" style="width: 100%;">Привязать Telegram</button>
+                        <div id="tg-code-display" style="display: none; margin-top: 10px; text-align: center;">
+                            <div style="font-size: 12px; margin-bottom: 5px;">Твой код (отправь боту):</div>
+                            <div id="tg-code" style="font-size: 24px; font-weight: bold; color: var(--accent); letter-spacing: 2px;"></div>
+                        </div>
+                    {% endif %}
+                </div>
+
+
+</section>
+<section data-section="6" hidden><strong>Закрытый профиль</strong>
+<small>Профиль и личная статистика доступны только тебе. Участники проекта видят твой логин.</small>
+<label><input type="checkbox" name="private" {{ 'checked' if pref.private }}>Скрывать текст всплывающих уведомлений</label></section>
+<section data-section="7" hidden><h3>С чего начать</h3>
+<small>Выбери тему, чтобы посмотреть подсказки.</small>
+{% for title,desc in [
+('Свой план на день','Открой «Сегодня» в боковом меню. В «Основных» можно выбрать стартовую страницу и отключить ненужные блоки. В «Закреплённых» собраны важные задачи из разных проектов.'),
+('Создание и перенос задач','Выбери проект и введи название в верхней строке. Нажми «Срок», чтобы указать дату и время. На доске перетащи карточку в другую колонку для смены статуса. Меню ⋯ позволяет быстро изменить срок или закрепить задачу.'),
+('Ветки и чек-лист','Включи ветки в настройках проекта. Открой основную задачу и создай дочернюю или привяжи существующую. Для мелких шагов без своего срока используй чек-лист. Заверши дочерние задачи и отметь пункты списка, чтобы закрыть ветку.'),
+('Зависимости и блокировки','Включи зависимости в проекте. Открой задачу, которая должна подождать. В разделе зависимостей найди по названию то, что нужно закончить раньше, и добавь. После выполнения всех условий замок исчезнет.'),
+('Диаграмма Ганта','На диаграмме видны задачи со сроком. Потяни полосу за правый край, чтобы изменить дедлайн, за левый — начало. Перетаскивание середины сдвигает весь период. Название открывает задачу, а стрелка рядом сворачивает ветку.'),
+('Команда и обсуждения','Пригласи участника по логину в настройках командного проекта и назначь роль. Чтобы обратиться к коллеге, напиши @ и его логин в комментарии. Общие вопросы можно обсудить в чате проекта.'),
+('Напоминания и звук','Нажми колокольчик, введи текст и выбери дату и время. В настройках уведомлений выбери события для сайта и Telegram, проверь мелодию и задай тихие часы. Для сообщений в Telegram сначала привяжи бота во вкладке Telegram.'),
+('Внешний вид','Во вкладке «Оформление» выбери тему, фон и цвет акцента. Изменения видны сразу. Нажми «Сохранить настройки», чтобы оставить их, или закрой окно для отмены.')
+] %}<details class="flow-box"><summary>{{ loop.index }}. {{ title }}</summary><p>{{ desc }}</p></details>{% endfor %}</section>
+</div></div>
+<button class="btn-primary" type="submit">Сохранить настройки</button>
+</form></div></div>

@@ -1,0 +1,14 @@
+<form method="post" class="quick-form" action="{{ '/team/' ~ task.project_id ~ '/task/' ~ task.id ~ '/assign' if action=='people' else '/update_task/' ~ task.id }}">
+<input type="hidden" name="quick" value="{{ action }}">
+<strong>{{ task.title }}</strong>
+{% if action=='date' %}
+<label>Дедлайн<input type="date" name="due_date" value="{{ task.due_date or '' }}"></label>
+<label>Время<input type="time" name="due_time" value="{{ task.due_time or '' }}"></label>
+{% elif action=='move' %}
+<select required name="project_id"><option value="">Выбери проект</option>{% for p in projects if p.id!=task.project_id %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
+<small>Назначения и общие метки будут сняты. Задачи с обсуждением или связями останутся в проекте.</small>
+{% else %}
+<input type="search" placeholder="Поиск по логину">
+<div>{% for p in people %}<label><input type="checkbox" name="assignee_id" value="{{ p.id }}" {{ 'checked' if p.id in chosen }}> {{ p.username }}</label>{% endfor %}</div>
+{% endif %}
+<div class="flow-line"><button type="button" class="btn-secondary">Отмена</button><button class="btn-primary">Сохранить</button></div></form>

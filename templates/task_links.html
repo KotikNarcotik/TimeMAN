@@ -15,13 +15,11 @@
 {% endmacro %}
 {% macro picker(action,button) %}
 <form method="post" action="{{ endpoint }}" class="flow-line">
-    <input required name="target" list="candidates-{{ action }}" placeholder="Найти задачу" autocomplete="off" aria-label="{{ button }}">
-    <datalist id="candidates-{{ action }}">
-        {% for i,node in graph.nodes.items() if i!=me %}
-        {% if (action=='attach' and not node.parent_id) or (action=='require' and i not in graph.needs[me]) %}
-        <option value="{{ i }}">{{ node.title }}</option>
-        {% endif %}{% endfor %}
-    </datalist>
+    <div class="link-picker"><input type="hidden" name="target">
+    <input type="search" required placeholder="Найти задачу" autocomplete="off" aria-label="{{ button }}">
+    <div class="tm-menu" hidden>
+    {% for node in graph.candidates(me,action) %}<button type="button" data-choice="{{ node.id }}" data-name="{{ node.title }}"><span>{{ node.title }}</span><small>{{ {'todo':'В планах','in_progress':'В работе','done':'Готово','review':'Проверка'}.get(node.status) }} {{ node.due_date or '' }}</small></button>{% endfor %}
+    <small>Нет подходящих задач</small></div></div>
     <button class="btn-secondary" name="action" value="{{ action }}">{{ button }}</button>
 </form>
 {% endmacro %}

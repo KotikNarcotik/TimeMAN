@@ -1,3 +1,4 @@
+import updates
 from collections import defaultdict
 from graphlib import TopologicalSorter, CycleError
 
@@ -109,18 +110,32 @@ class Graph:
                 elif not complete and status == 'done':
                     status = 'todo'
                 if status != node['status']:
-                    conn.execute('UPDATE tasks SET status=? WHERE id=?',(status,i))
+                    conn.execute('UPDATE tasks SET status=?,completed=? WHERE id=?',(status,now[:10] if status=='done' else None,i))
                     node['status'] = status
                     if status=='done':
                         conn.execute('UPDATE sessions SET ended_at=? WHERE task_id=? AND ended_at IS NULL',(now,i))
-                    log(conn,self.pid,('Ветка завершена · ' if status=='done' else 'Ветка открыта · ')+node['title'])
-            if self.locked(i) and not after.pending(i) and node['status'] != 'done':
-                recipients = [r[0] for r in conn.execute('SELECT user_id FROM task_assignees WHERE task_id=?',(i,))]
-                if not recipients:
-                    recipients = [conn.execute('SELECT user_id FROM projects WHERE id=?',(self.pid,)).fetchone()[0]]
-                conn.executemany('''INSERT INTO notifications(user_id,message,created_at,telegram_reminder,telegram_sent)
-                                    VALUES (?,?,?,1,0)''', [(uid,'🔓 Задача «'+node['title']+'» разблокирована',now)
-                                                           for uid in recipients])
+                        for uid in updates.recipients(conn,i):
+                            updates.notify(conn,uid,'branch','Ветка завершена · '+node['title'],now,self.pid,i,automatic=True)
+            if self.locked(i) and not after.pending(i) and node['status']!='done':
+                for uid in updates.recipients(conn,i):
+                    updates.notify(conn,uid,'unlock','Задача разблокирована · '+node['title'],now,self.pid,i,automatic=True)
+
+    def candidates(self,me,action):
+        # A new outgoing edge must not point back to an ancestor or successor.
+        excluded=set()
+        todo=[me]
+        while todo:
+            i=todo.pop()
+            if i in excluded: continue
+            excluded.add(i)
+            todo.extend(self.blocks[i])
+            if i in self.parent: todo.append(self.parent[i])
+        for i,node in self.nodes.items():
+            if i in excluded: continue
+            if action=='attach':
+                if node['parent_id'] or (self.children[i] and (me in self.parent or any(self.children[j] for j in self.children[i]))): continue
+            elif i in self.needs[me] or (self.nodes[me]['status']!='todo' and node['status']!='done'): continue
+            yield node
 
 
 def validate(conn, pid):
