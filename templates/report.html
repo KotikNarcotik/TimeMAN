@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta charset="UTF-8">
     <title>Отчёт - TimeMAN</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='022') }}">
@@ -20,6 +21,7 @@
     <link rel="stylesheet" href="/static/workspace.css?v=022d">
     <script id="tm-config" type="application/json">{{ dict(prefs=pref,colors=options.COLORS,uid=session.get('user_id'),defaults=options.DEFAULTS)|tojson }}</script>
     <script src="/static/workspace.js?v=022d"></script>
+    <link rel="stylesheet" href="/static/mobile.css?v=024">
 </head>
 <body class="app-body" style="display: block; padding: 40px; background: var(--bg-color); overflow: auto;">
     <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>

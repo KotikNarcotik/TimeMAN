@@ -1,0 +1,115 @@
+.handheld,.drawer-dim{display:none!important}
+#sidebar{position:relative}
+#sidebar .sidebar-projects.tm-scroller{scrollbar-width:none!important}
+#sidebar .sidebar-projects.tm-scroller::-webkit-scrollbar{display:none!important;width:0!important}
+#sidebar .tm-rail{position:absolute;right:1px;width:11px;z-index:5;touch-action:none;cursor:pointer}
+.tm-rail[hidden],.sidebar-collapsed .tm-rail{display:none!important}
+.tm-rail>div{margin:auto;border-radius:20px;width:4px;background:linear-gradient(#729fff,#8a66ef);opacity:.78;transition:opacity .15s,width .15s}
+.tm-rail:is(:hover,:active)>div{opacity:1;width:7px}
+@media(max-width:960px){
+ body:has(>#sidebar){height:100dvh;overflow:hidden}
+ #sidebar{position:fixed;inset:0 auto 0 0;width:min(320px,89vw)!important;height:100dvh;overflow:auto;overscroll-behavior:contain;z-index:11001;background:var(--dropdown-bg);visibility:hidden;transform:translateX(-104%);transition:transform .23s ease,visibility .23s;padding-bottom:env(safe-area-inset-bottom)}
+ #sidebar>*{flex-shrink:0}
+ #sidebar .sidebar-projects{flex:none;overflow:visible!important;max-height:none}
+ #sidebar .tm-rail{display:none}
+ .drawer-visible #sidebar{visibility:visible;transform:none}
+ .drawer-visible .drawer-dim{display:block!important;position:fixed;inset:0;background:#03092080;border:none;z-index:11000}
+ #drawer-open.handheld{display:grid!important;place-items:center}
+ .main-content{min-width:0;overflow-x:hidden;padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+ .main-content>*{flex-shrink:0;min-width:0}
+ .main-content .top-bar{padding:9px 12px;gap:8px;z-index:200;background:var(--dropdown-bg)}
+ .top-bar .page-title{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:19px}
+ .top-bar .btn-icon,.top-bar .view-btn,#sidebar-toggle{min-width:38px;min-height:38px}
+ .top-bar .top-actions{gap:8px}
+ .top-bar .search-input{max-width:22vw}
+ .main-content .dashboard-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:12px 12px 0}
+ .main-content .dash-card{padding:10px;gap:9px;min-width:0}
+ .main-content .dash-icon{width:30px;height:30px;font-size:17px}
+ .main-content .dash-val{font-size:17px}
+ .main-content .dash-label{font-size:10px}
+ .main-content :is(.add-task-container,.team-no-permission,.board-options,.list-view){margin:12px 12px 0!important}
+ .main-content :is(.add-task-container,.board-options){padding:0}
+ .main-content .inline-form,.main-content .board-options{flex-wrap:wrap;gap:7px}
+ .inline-form .main-input{flex:1 0 100%!important;min-width:0!important;width:100%}
+ .inline-form #main-select-priority,.inline-form .people-picker{min-width:0!important;flex:1 1 125px}
+ .main-content .kanban-board{padding:12px;gap:14px;grid-template-columns:repeat(4,minmax(270px,1fr));flex:none;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:12px;align-items:start}
+ .kanban-board .kanban-column{scroll-snap-align:start;min-width:0}
+ .kanban-board .kanban-list{min-height:110px}
+ .kanban-card,.task-paper{overflow-wrap:anywhere}
+ .phone-status.handheld{display:grid!important;grid-template-columns:1fr 1fr;gap:4px}
+ .phone-status small{grid-column:1/-1;color:var(--text-muted);padding:6px}
+ .quick-menu .phone-status button{font-size:12px;padding:6px;min-height:36px;background:var(--item-bg);justify-content:center}
+ .quick-menu{max-height:70dvh;overflow:auto}
+ .list-view{overflow:auto}
+ .tl-sheet{--names:150px!important}
+ .bottom-right-widget{bottom:calc(10px + env(safe-area-inset-bottom));right:12px;gap:6px}
+ .bottom-right-widget :is(.notif-dropdown,.pomo-panel){position:fixed!important;bottom:calc(68px + env(safe-area-inset-bottom))!important;right:12px!important;max-width:calc(100vw - 24px);max-height:calc(100dvh - 90px);overflow-y:auto}
+ .modal-content,.search-box,.team-inbox-dialog,dialog,#settings-modal .tm-settings{max-width:calc(100vw - 24px)!important;max-height:90dvh}
+ .modal-content{overflow-y:auto}
+ .task-layout{grid-template-columns:minmax(0,1fr)!important}
+ .task-layout>*,.task-paper,.task-properties,.task-extras{min-width:0;max-width:100%}
+ .app-body:has(>.container){padding:12px!important;overflow:auto}
+ .container.glass-panel{padding:16px!important;overflow-x:auto}
+ .container>div:first-child{flex-wrap:wrap;gap:10px}
+ .chart-container{max-width:100%}
+}
+@media(max-width:700px){
+ .main-content .top-bar{flex-wrap:wrap;gap:6px;position:relative}
+ #phone-search.handheld{display:grid!important;place-items:center}
+ .top-bar .top-actions{width:100%}
+ .search-modal.active{padding-top:6dvh}
+ .search-modal .search-box{max-height:85dvh!important;overflow-y:auto}
+ .search-box .search-form{margin:12px}
+ .search-box .search-input{width:0;flex:1;min-height:42px}
+ .search-box .search-input-large{font-size:16px;padding:14px}
+ .search-box .search-btn{min-width:42px}
+ .top-bar .view-toggle{flex:1;display:flex}
+ .view-toggle .view-btn{flex:1;text-align:center;justify-content:center}
+ .main-content .dashboard-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .main-content .dash-card{padding:7px 10px}
+ .main-content .inline-form{padding:8px}
+ .inline-form .btn-primary{flex:1 1 98px;min-height:40px}
+ .main-content .kanban-board{grid-template-columns:repeat(4,100%);scroll-snap-type:x mandatory;scrollbar-width:none}
+ .phone-stages.handheld{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));padding:4px;margin:12px 12px 0;background:var(--glass-bg);border-radius:14px;border:1px solid var(--border-color)}
+ .phone-stages button{background:none;color:var(--text-muted);border:1px solid transparent;border-radius:10px;font:inherit;font-weight:600;font-size:clamp(11px,3vw,13px);padding:0;min-height:38px}
+ .phone-stages button[aria-pressed=true]{color:var(--text-color);background:color-mix(in srgb,var(--accent) 18%,transparent);border-color:color-mix(in srgb,var(--accent) 36%,transparent)}
+ .kanban-card .task-tools button{min-width:32px;min-height:32px}
+ .list-view .data-table,.list-view :is(thead,tbody){display:block;min-width:0}
+ .list-view thead tr{display:flex;align-items:center}
+ .list-view th:nth-child(n+3){display:none}
+ .list-view .data-table tbody tr:not([hidden]){display:grid;grid-template-columns:27px 1fr 1fr 32px;gap:8px 3px;padding:12px 8px;border-top:1px solid var(--border-color)}
+ .list-view .data-table tr[hidden]{display:none}
+ .list-view .data-table tbody td{min-width:0;width:auto!important;padding:0;border:0;white-space:normal;overflow-wrap:anywhere;font-size:12px}
+ .list-view tbody td:nth-child(2){grid-column:2/4}
+ .list-view tbody td:nth-child(7){grid-area:1/4}
+ .list-view tbody td:nth-child(3),.list-view tbody td:nth-child(5){grid-column:2}
+ .list-view tbody td:nth-child(4),.list-view tbody td:nth-child(6){grid-column:3/5}
+ .main-content .calendar-view{padding:12px 6px!important}
+ #calendar{padding:8px!important;min-width:0}
+ #calendar .fc-header-toolbar{flex-wrap:wrap;gap:8px;margin-bottom:12px}
+ #calendar .fc-toolbar-chunk:has(.fc-toolbar-title){order:-1;width:100%;text-align:center}
+ #calendar .fc-toolbar-title{font-size:18px}
+ #calendar .fc-button{padding:6px 8px;font-size:12px}
+ #calendar .fc-daygrid-day-number{font-size:12px;padding:3px}
+ #calendar .fc-dayGridMonth-view .fc-daygrid-day-frame{min-height:62px}
+ #calendar .fc-dayGridMonth-view .fc-event{font-size:10px;margin:1px;padding:2px;overflow:hidden}
+ .main-content .today-grid{padding:12px;margin:0;gap:12px}
+ .today-grid section{min-width:0;overflow-wrap:anywhere}
+ .tl-sheet{--names:120px!important}
+ .bottom-right-widget{gap:5px!important;bottom:calc(9px + env(safe-area-inset-bottom))!important;right:10px!important}
+ #settings-modal .tm-settings{padding:14px}
+ .tm-settings .modal-header h2{font-size:18px}
+ .prefs-body nav button,.tm-tabs button{flex-shrink:0;white-space:nowrap}
+ .prefs-body nav,.team-page .tm-tabs{display:flex;overflow-x:auto;flex-wrap:nowrap}
+ .prefs-scroll{overflow-wrap:anywhere}
+ .app-body.task-page{padding:12px 12px 76px!important}
+ .task-layout .task-paper,.task-layout .task-properties,.task-layout .task-extras{padding:14px}
+ .team-page-body .team-page{width:100%;padding:12px;min-width:0}
+ .team-page :is(.team-form-row,.team-page-header,.team-member-card,.team-role-assignment,.team-transfer-form,.team-danger-zone){flex-wrap:wrap;gap:8px;min-width:0}
+ .team-page :is(input,select,textarea,.team-member-info,.team-project-title){min-width:0;max-width:100%;overflow-wrap:anywhere}
+ .team-page .glass-panel{padding:14px}
+ body.app-body:has(>.glass-panel form){height:100dvh;overflow-y:auto;padding:16px;align-items:safe center!important}
+ body.app-body>.glass-panel:has(form){max-width:100%;padding:22px!important}
+ input:not([type=checkbox],[type=radio]),textarea,select{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){#sidebar{transition:none}}

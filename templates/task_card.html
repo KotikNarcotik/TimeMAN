@@ -10,6 +10,10 @@
         {% if task.status!='done' %}<button class="btn-icon pin-btn {{ 'is-pinned' if task.pinned or task.team_pin }}" data-pin="{{ task.id }}" title="{{ 'Открепить для себя' if task.pinned else 'Закрепить для себя' }}"><i class="ph ph-push-pin"></i></button>{% endif %}
         <button class="btn-icon" data-actions="{{ task.id }}" title="Действия"><i class="ph ph-dots-three"></i></button>
         <template><div class="quick-menu">
+        {% if task.can_edit and not task.locked %}<div class="phone-status handheld"><small>Статус задачи</small>
+        {% for k,t in [('todo','В планах'),('in_progress','В работе'),('review','На проверке'),('done','Готово')] %}
+        <button type="button" data-move="{{ task.id }}" data-stage="{{ k }}" {{ 'disabled' if task.status==k }}>{{ t }}</button>{% endfor %}
+        </div>{% endif %}
         <a href="/task/{{ task.id }}">{{ 'Редактировать' if task.can_edit else 'Открыть' }}</a>
         {% if task.status!='done' %}<button data-pin="{{ task.id }}">{{ 'Открепить' if task.pinned else 'Закрепить' }} для себя</button>
         {% if task.can_edit and task.project_type=='team' %}<button data-pin="{{ task.id }}" data-team="1">{{ 'Открепить' if task.team_pin else 'Закрепить' }} для команды</button>{% endif %}{% endif %}

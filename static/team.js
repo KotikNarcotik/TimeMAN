@@ -478,7 +478,7 @@ document.querySelectorAll('[data-preset]').forEach(button => {
 
 document.querySelectorAll('.board-options').forEach(panel => {
     const key = panel.dataset.pref;
-    const board = panel.nextElementSibling;
+    const board = document.querySelector('.kanban-board');
     board.classList.add('flow-board');
     const modes = panel.querySelectorAll('[data-flat]');
     function setMode(flat) {
