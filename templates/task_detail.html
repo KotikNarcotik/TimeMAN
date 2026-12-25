@@ -71,9 +71,9 @@
         @media (max-width: 420px) { .manual-time-row { grid-template-columns: minmax(0, 1fr) 64px 38px; gap: 5px; } }
         @media (max-width: 600px) { .task-clock-dock { right: 12px !important; bottom: 12px !important; max-width: calc(100vw - 24px); } .task-clock-dock .clock-widget { padding: 8px 12px; font-size: 14px; } }
     </style>
-    <link rel="stylesheet" href="/static/workspace.css?v=022b">
+    <link rel="stylesheet" href="/static/workspace.css?v=022d">
     <script id="tm-config" type="application/json">{{ dict(prefs=pref,colors=options.COLORS,uid=session.get('user_id'),defaults=options.DEFAULTS)|tojson }}</script>
-    <script src="/static/workspace.js?v=022b"></script>
+    <script src="/static/workspace.js?v=022d"></script>
 </head>
 <body class="app-body task-page" style="display: block; padding: 30px; background: var(--bg-color); overflow: auto;">
     <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
@@ -132,7 +132,7 @@
                             </li>
                             {% endif %}
                         {% else %}
-                            <li style="color: var(--text-muted); font-size: 13px;">Пока нет записей</li>
+                            <li style="color: var(--text-muted); font-size: 13px;">Здесь появятся записи после остановки таймера.</li>
                         {% endfor %}
                     </ul>
                 </div>
@@ -244,7 +244,7 @@
                                     data-tag="{{ lbl.id }}" data-task="{{ task.id }}"
                                     aria-pressed="{{ 'true' if lbl.id in task_label_ids else 'false' }}"
                                     {% if project_access and (project_access.archived or (shared and not project_access.can_manage_labels)) %}disabled{% endif %}>{{ lbl.name }}</button>
-                            {% else %}<small class="text-muted">Пока нет тегов</small>{% endfor %}
+                            {% else %}<small class="text-muted">Нет доступных тегов</small>{% endfor %}
                         </div>
                         {% endif %}
                         {% endfor %}

@@ -47,7 +47,7 @@
     if(window.calendar){
         const dateKey=prefix+page+':calendar';
         const prev=JSON.parse(store.getItem(dateKey)||'null');
-        if(prev) window.calendar.changeView(prev.view,prev.date);
+        if(prev) window.calendar.changeView(prev.view==='timeGridWeek'?'dayGridWeek':prev.view,prev.date);
         window.calendar.on('datesSet',()=>store.setItem(dateKey,JSON.stringify({date:calendar.getDate().getTime(),view:calendar.view.type})));
     }
     if(!$('#prefs-form') && config.uid)$('#theme-toggle')?.addEventListener('click',()=>{

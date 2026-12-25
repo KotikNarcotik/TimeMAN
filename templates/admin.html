@@ -7,9 +7,9 @@
     <link rel="icon" href="{{ url_for('static', filename='hourglass.svg') }}" type="image/svg+xml">
     <link rel="stylesheet" href="/static/vendor/phosphor.css?v=022">
     <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
-    <link rel="stylesheet" href="/static/workspace.css?v=022b">
+    <link rel="stylesheet" href="/static/workspace.css?v=022d">
     <script id="tm-config" type="application/json">{{ dict(prefs=pref,colors=options.COLORS,uid=session.get('user_id'),defaults=options.DEFAULTS)|tojson }}</script>
-    <script src="/static/workspace.js?v=022b"></script>
+    <script src="/static/workspace.js?v=022d"></script>
 </head>
 <body class="app-body" style="display: block; padding: 40px; background: var(--bg-color); overflow: auto;">
     <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
@@ -20,7 +20,7 @@
             <a href="/" class="btn-secondary" style="text-decoration: none; padding: 8px 16px; border-radius: 8px; color: var(--text-color);"><i class="ph ph-arrow-left"></i> На главную</a>
         </div>
 
-        <!-- Блок статистики -->
+        <a class="btn-secondary" href="/support" style="margin-bottom:20px;text-decoration:none"><i class="ph ph-headphones"></i> Обращения пользователей</a>
         <div class="dashboard-row" style="padding: 0 0 20px 0;">
             <div class="dash-card glass-panel">
                 <div class="dash-icon" style="color: #3b82f6;"><i class="ph ph-users"></i></div>

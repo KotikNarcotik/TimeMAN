@@ -319,7 +319,7 @@ def update_settings():
     if new_password:
         conn.execute('UPDATE users SET password_hash = ? WHERE id = ?', (generate_password_hash(new_password), session['user_id']))
     if 'prefs_form' in request.form:
-        conn.execute('UPDATE users SET prefs=? WHERE id=?',(updates.settings(),session['user_id']))
+        conn.execute("UPDATE users SET prefs=json_set(?, '$.project_order', json(coalesce(json_extract(prefs,'$.project_order'),'[]'))) WHERE id=?",(updates.settings(),session['user_id']))
     default_view = request.form.get('default_view', 'board')
     if default_view not in ('today','board','list','calendar','gantt'): default_view='board'
     sound_enabled = 1 if request.form.get('sound_enabled') else 0
@@ -652,7 +652,9 @@ def api_search_tasks():
     if not q: return jsonify([])
     conn = db.get_db_connection()
     scope_sql, scope_params = accessible_tasks_query(session['user_id'])
-    tasks = conn.execute(f'SELECT id, title FROM tasks WHERE id IN ({scope_sql}) AND title LIKE ? LIMIT 10',
+    tasks = conn.execute(f'''SELECT t.id,t.title,t.status,t.due_date,t.due_time,p.name AS project
+        FROM tasks t LEFT JOIN projects p ON p.id=t.project_id
+        WHERE t.id IN ({scope_sql}) AND t.title LIKE ? LIMIT 10''',
                          [*scope_params, f'%{q}%']).fetchall()
     conn.close()
     return jsonify([dict(ix) for ix in tasks])
@@ -669,13 +671,23 @@ def index():
     sync_due_date_notifications(conn, session['user_id'])
     projects_sql, projects_params = accessible_projects_query(session['user_id'])
     projects = conn.execute(projects_sql + ' ORDER BY p.project_type, p.name', projects_params).fetchall()
-    personal_exists = conn.execute("SELECT 1 FROM projects WHERE user_id = ? AND project_type = 'personal' LIMIT 1",
-                                   (session['user_id'],)).fetchone()
+    personal_exists = any(p['project_type']=='personal' for p in projects)
     if not personal_exists:
         conn.execute("INSERT INTO projects (user_id, name, color, project_type) VALUES (?, 'Личное', '#3b82f6', 'personal')",
                      (session['user_id'],))
         conn.commit()
         projects = conn.execute(projects_sql + ' ORDER BY p.project_type, p.name', projects_params).fetchall()
+
+    projects=[dict(p) for p in projects]
+    g.prefs=updates.prefs(user)
+    saved_order=g.prefs.get('project_order',[])
+    positions={pid:n for n,pid in enumerate(saved_order)}
+    projects.sort(key=lambda p:positions.get(p['id'],len(positions)))
+    if 'counts' not in g.prefs['hide']:
+        counts=dict(conn.execute(f'''SELECT project_id,count(*) FROM tasks
+            WHERE project_id IN (SELECT id FROM ({projects_sql})) AND is_deleted=0 AND status!='done'
+            GROUP BY project_id''',projects_params))
+        for p in projects:p['pending_count']=counts.get(p['id'],0)
 
     current_project = get_project_access(conn, project_id, session['user_id']) if project_id else None
     if current_project and current_project['archived']:
@@ -799,7 +811,7 @@ def index():
     updates.decorate(conn,processed_tasks,session['user_id'])
     home=updates.dashboard(conn,session['user_id'],processed_tasks,app_now()) if current_view=='today' else None
     graphs = {}
-    enabled = {r[0] for r in conn.execute('SELECT id FROM projects WHERE branches=1 OR dependencies=1')}
+    enabled = {p['id'] for p in projects if p['branches'] or p['dependencies']}
     visible = {t['id']:t for t in processed_tasks}
     for t in processed_tasks:
         pid = t['project_id']
@@ -810,7 +822,7 @@ def index():
         t['parent_title'] = graph.nodes[t['parent']]['title'] if t['parent'] else None
         t['nested'] = t['parent'] in visible
         t['children'] = [visible[c] for c in graph.children[t['id']] if c in visible]
-    project_access = get_project_access(conn, project_id, session['user_id']) if project_id else None
+    project_access = current_project
     project_members = []
     if project_access and project_access['project_type'] == 'team':
         project_members = conn.execute('''SELECT u.id, u.username, pm.role, pm.can_create_tasks,
@@ -1800,15 +1812,26 @@ def api_calendar_tasks():
     if 'user_id' not in session: return jsonify([])
     conn = db.get_db_connection()
     scope_sql, params = accessible_tasks_query(session['user_id'])
-    sql=f'SELECT id,title,due_date,status FROM tasks WHERE due_date!="" AND id IN ({scope_sql})'
-    pid=request.args.get('project_id',type=int)
-    if pid:
-        sql+=' AND project_id=?'
-        params=(*params,pid)
+    sql=f'''SELECT t.id,t.title,t.due_date,t.due_time,t.status,t.priority,p.color,p.name,
+        (p.project_type IS NULL OR p.project_type='personal' OR m.role='owner' OR m.can_create_tasks=1) AS editable
+        FROM tasks t LEFT JOIN projects p ON t.project_id=p.id
+        LEFT JOIN project_members m ON m.project_id=p.id AND m.user_id=?
+        WHERE t.due_date!='' AND t.id IN ({scope_sql}) AND coalesce(p.archived,0)=0'''
+    params.insert(0,session['user_id'])
+    if pid:=request.args.get('project_id',type=int):
+        sql+=' AND t.project_id=?'
+        params.append(pid)
+    for key,op in [('start','>='),('end','<')]:
+        if value:=request.args.get(key):
+            sql+=' AND t.due_date '+op+' ?'
+            params.append(value[:10])
     tasks=conn.execute(sql,params).fetchall()
     conn.close()
-    events = [{'id': t['id'], 'title': t['title'], 'start': t['due_date'], 'backgroundColor': '#10b981' if t['status']=='done' else '#f59e0b' if t['status']=='in_progress' else '#3b82f6', 'url': f'/task/{t["id"]}'} for t in tasks]
-    return jsonify(events)
+    now=app_now().isoformat(timespec='minutes')
+    return jsonify([dict(id=t['id'],title=t['title'],start=t['due_date']+('T'+t['due_time'] if t['due_time'] else ''),
+        editable=bool(t['editable']),durationEditable=False,backgroundColor=t['color'] or '#6366f1',
+        project=t['name'] or 'Инбокс',status=t['status'],priority=t['priority'],clock=t['due_time'] or '',
+        overdue=t['status']!='done' and t['due_date']+'T'+(t['due_time'] or '24:00')<=now) for t in tasks])
 
 @app.route("/api/gantt_tasks")
 def api_gantt_tasks():
@@ -2097,7 +2120,8 @@ def admin_panel():
     conn.close()
     return render_template('admin.html', users=users, total_users=total_users, total_tasks=total_tasks)
 
-import sys, workspace
+import sys, workspace, release
+release.install(app, sys.modules[__name__])
 workspace.install(app, sys.modules[__name__])
 
 if __name__ == "__main__":

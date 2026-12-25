@@ -10,7 +10,7 @@
     <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
     <script>if (localStorage.getItem('sidebar') === 'collapsed') document.documentElement.classList.add('sidebar-collapsed');</script>
     
-    {% if current_view == 'board' %}<script src="/static/vendor/sortable.min.js?v=022"></script>{% endif %}
+    <script src="/static/vendor/sortable.min.js?v=022"></script>
     {% if current_view == 'calendar' %}
         <script src="/static/vendor/fullcalendar.min.js?v=022"></script>
     {% elif current_view == 'gantt' %}
@@ -123,9 +123,9 @@
         .team-project-tools { display: flex; align-items: center; gap: 3px; }
         @media (max-width: 700px) { .pomo-panel { top: 12px; right: 12px; bottom: auto; width: min(270px, calc(100vw - 60px)); } .notif-dropdown { max-height: 320px; } }
     </style>
-    <link rel="stylesheet" href="/static/workspace.css?v=022b">
+    <link rel="stylesheet" href="/static/workspace.css?v=022d">
     <script id="tm-config" type="application/json">{{ dict(prefs=pref,colors=options.COLORS,uid=session.get('user_id'),defaults=options.DEFAULTS)|tojson }}</script>
-    <script src="/static/workspace.js?v=022b"></script>
+    <script src="/static/workspace.js?v=022d"></script>
 </head>
 <body class="app-body">
     <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
@@ -143,11 +143,11 @@
         </nav>
         <div class="sidebar-projects">
             <div class="projects-header"><div class="projects-title">Проекты</div></div>
-            <div class="project-type-caption">Личные</div>
+            <div class="project-type-caption">Личные</div><div class="order-projects">
             {% for p in projects %}
                 {% if p['project_type'] == 'personal' %}
-                <div class="personal-entry team-project-entry">
-                    <a title="{{ p.name }}" aria-label="{{ p.name }}" href="/?project_id={{ p['id'] }}&view={{ current_view if current_view!="today" else "board" }}" class="project-item {% if current_project and current_project['id'] == p['id'] %}active{% endif %}" style="flex: 1;"><span class="dot" style="background: {{ p['color'] }}; box-shadow: 0 0 8px {{ p['color'] }};"></span> <span class="nav-text">{{ p['name'] }}</span></a>
+                <div class="personal-entry team-project-entry" data-pid="{{ p.id }}">
+                    <a title="{{ p.name }}" aria-label="{{ p.name }}" href="/?project_id={{ p['id'] }}&view={{ current_view if current_view!="today" else "board" }}" class="project-item {% if current_project and current_project['id'] == p['id'] %}active{% endif %}" style="flex: 1;"><span class="dot" style="background: {{ p['color'] }}; box-shadow: 0 0 8px {{ p['color'] }};"></span> <span class="nav-text">{{ p['name'] }}</span>{% if p.pending_count is defined %}<small class="project-count" title="Незавершённые задачи">{{ p.pending_count }}</small>{% endif %}</a>
                     <div class="team-project-tools">
                         <a class="btn-icon" title="Настройки проекта" aria-label="Настройки проекта {{ p.name }}" href="/project/{{ p.id }}/options"><i class="ph ph-gear-six"></i></a>
                         <a href="/delete_project/{{ p['id'] }}" class="btn-icon" onclick="return confirm('Удалить проект?');" title="Удалить проект" style="opacity: 0.5;"><i class="ph ph-x"></i></a>
@@ -155,7 +155,7 @@
                 </div>
                 {% endif %}
             {% endfor %}
-            <form action="/add_project" method="POST" class="sidebar-form" style="background: var(--input-bg); padding: 10px; border-radius: 8px; margin-top: 10px;">
+            </div><form action="/add_project" method="POST" class="sidebar-form" style="background: var(--input-bg); padding: 10px; border-radius: 8px; margin-top: 10px;">
                 <input type="text" name="project_name" placeholder="+ Новый проект" required style="margin-bottom: 8px;">
                 <div style="display: flex; gap: 8px; align-items: center;">
                     <div class="custom-select" id="project-color-select" style="width: 34px; flex-shrink: 0;">
@@ -176,11 +176,11 @@
                 </div>
             </form>
             <a href="/teams/new" title="Создать командный проект" class="btn-secondary team-new-link" style="display:flex;justify-content:center;align-items:center;gap:6px;margin-top:8px;padding:8px;text-decoration:none;font-size:12px;"><i class="ph ph-users-three"></i><span class="nav-text">Создать командный проект</span></a>
-            <div class="project-type-caption">Командные</div>
+            <div class="project-type-caption">Командные</div><div class="order-projects">
             {% for p in projects %}
                 {% if p['project_type'] == 'team' %}
-                <div class="team-project-entry">
-                    <a title="{{ p.name }}" aria-label="{{ p.name }}" href="/?project_id={{ p['id'] }}&view={{ current_view if current_view!="today" else "board" }}" class="project-item {% if current_project and current_project['id'] == p['id'] %}active{% endif %}"><span class="dot" style="background: {{ p['color'] }};"></span><span class="nav-text">{{ p['name'] }}</span></a>
+                <div class="team-project-entry" data-pid="{{ p.id }}">
+                    <a title="{{ p.name }}" aria-label="{{ p.name }}" href="/?project_id={{ p['id'] }}&view={{ current_view if current_view!="today" else "board" }}" class="project-item {% if current_project and current_project['id'] == p['id'] %}active{% endif %}"><span class="dot" style="background: {{ p['color'] }};"></span><span class="nav-text">{{ p['name'] }}</span>{% if p.pending_count is defined %}<small class="project-count" title="Незавершённые задачи">{{ p.pending_count }}</small>{% endif %}</a>
                     <div class="team-project-tools">
                         <a href="/team/{{ p['id'] }}" class="btn-icon" title="Настройки проекта" aria-label="Настройки проекта {{ p.name }}"><i class="ph ph-gear-six"></i></a>
                         {% if p['user_id'] == session.get('user_id') %}
@@ -190,7 +190,7 @@
                 </div>
                 {% endif %}
             {% endfor %}
-            <a title="Архив команд" href="/team-archive" class="nav-item" style="margin-top:5px;"><i class="ph ph-archive-box"></i><span class="nav-text">Архив команд</span></a>
+            </div><a title="Архив команд" href="/team-archive" class="nav-item" style="margin-top:5px;"><i class="ph ph-archive-box"></i><span class="nav-text">Архив команд</span></a>
             {% if pending_invites %}<a title="Приглашения" href="/team-invitations" class="nav-item"><i class="ph ph-envelope-simple"></i><span class="nav-text">Приглашения <b class="team-invite-badge">{{ pending_invites }}</b></span></a>{% endif %}
         </div>
         <div class="sidebar-projects sidebar-tags" style="border-top: 1px solid var(--border-color); margin-top: 10px; padding-top: 10px;">
@@ -305,7 +305,7 @@
             </form>
         </div>
         {% elif current_project %}
-        <div class="glass-panel team-no-permission">В этом командном проекте тебе запрещено создавать задачи.</div>
+        <div class="glass-panel team-no-permission">Создание задач недоступно для твоей роли в этом проекте.</div>
         {% endif %}
 
         {% if current_view == 'board' %}
@@ -323,6 +323,7 @@
             {% endif %}
         </div>
         {% endif %}
+        {% if not all_tasks %}<div class="board-empty"><i class="ph ph-tray"></i> {{ 'По этому запросу задач нет. Попробуй другое название.' if search_query else 'Здесь пока нет задач.' }}</div>{% endif %}
         <div class="kanban-board">
             <div class="kanban-column"><h3 class="column-title"><i class="ph ph-push-pin"></i> В планах</h3><div class="kanban-list" id="col-todo" data-status="todo">{% for task in board['todo'] %}{% include 'task_card.html' %}{% endfor %}</div></div>
             <div class="kanban-column"><h3 class="column-title"><i class="ph ph-lightning"></i> В работе</h3><div class="kanban-list" id="col-in_progress" data-status="in_progress">{% for task in board['in_progress'] %}{% include 'task_card.html' %}{% endfor %}</div></div>
@@ -332,6 +333,7 @@
         
         {% elif current_view == 'list' %}
         <div class="list-view" style="margin: 20px 30px; padding: 0;">
+            {% if not all_tasks %}<div class="board-empty"><i class="ph ph-list-checks"></i> {{ 'Ничего не найдено. Попробуй изменить запрос.' if search_query else 'В этом списке пока нет задач.' }}</div>{% endif %}
             <div class="glass-panel" style="border-radius: 12px; overflow: hidden;">
                 <table class="data-table" style="margin: 0; width: 100%;">
                     <thead><tr><th style="width: 30px;"><input type="checkbox" id="select-all" aria-label="Выбрать видимые задачи"></th><th>Задача</th><th>Статус</th><th>Дедлайн</th><th>Приоритет</th><th>Время</th><th></th></tr></thead>
@@ -366,7 +368,8 @@
             </div>
         </div>
         {% elif current_view == 'calendar' %}
-        <div class="calendar-view" style="padding: 20px 30px;"><div id='calendar' class="glass-panel" style="padding: 20px; border-radius: 12px;"></div></div>
+        <div class="calendar-view" style="padding: 20px 30px;"><div id="calendar" class="glass-panel" data-pid="{{ current_project.id if current_project else '' }}" data-today="{{ timeline_today }}" style="padding:20px;border-radius:12px"></div>
+        <dialog id="cal-pop" class="tm-action-dialog"><section class="confirm-body"><h3></h3><p></p><div class="flow-line"><button type="button" class="btn-secondary">Закрыть</button><a class="btn-primary">Открыть задачу</a></div></section></dialog></div>
         {% elif current_view == 'gantt' %}
         <section class="timeline glass-panel" data-project="{{ current_project.id if current_project else '' }}" data-today="{{ timeline_today }}">
             <header><strong><i class="ph ph-chart-bar"></i> Диаграмма Ганта</strong>
@@ -586,7 +589,12 @@
                 const labelId = draggedLabelId;
                 fetch(`/api/remove_label_from_task/${sourceTaskId}/${labelId}`, { method: 'POST' })
                     .then(response => response.json())
-                    .then(data => { if (data.success) window.location.reload(); })
+                    .then(data => { if (!data.success) return;
+                        const tag = document.querySelector('.kanban-card[data-id="'+sourceTaskId+'"] [data-card-label="'+labelId+'"]');
+                        if (!tag || new URLSearchParams(location.search).get('label_id')) return window.location.reload();
+                        const holder=tag.parentElement;
+                        tag.remove();
+                        if (!holder.childElementCount) holder.remove(); })
                     .catch(error => console.error('Не удалось удалить тег из задачи:', error));
             }
             resetLabelDrag();
@@ -600,19 +608,31 @@
         function updateThemeIcon() { themeToggle.innerHTML = document.documentElement.classList.contains('dark-theme') ? '<i class="ph ph-sun"></i>' : '<i class="ph ph-moon"></i>'; }
         updateThemeIcon();
         themeToggle.addEventListener('click', () => { document.documentElement.classList.toggle('dark-theme'); localStorage.setItem('theme', document.documentElement.classList.contains('dark-theme') ? 'dark' : 'light'); updateThemeIcon();  });
-        document.getElementById('sidebar-toggle').addEventListener('click', () => { document.documentElement.classList.toggle('sidebar-collapsed'); localStorage.setItem('sidebar', document.documentElement.classList.contains('sidebar-collapsed') ? 'collapsed' : 'open'); });
-        function updateTimers() { document.querySelectorAll('.timer-display').forEach(el => { let seconds = parseInt(el.getAttribute('data-seconds')); if (el.getAttribute('data-active') === '1') { seconds += 1; el.setAttribute('data-seconds', seconds); } el.innerHTML = `<i class="ph ph-timer"></i> ${Math.floor(seconds / 60)}м ${seconds % 60}с`; }); }
+        const sidePanel=document.getElementById('sidebar'),sideToggle=document.getElementById('sidebar-toggle');
+        let sideTimer;
+        function syncSide(){
+            const open=!document.documentElement.classList.contains('sidebar-collapsed');
+            sideToggle.setAttribute('aria-expanded',String(open));
+            sideToggle.title=open?'Свернуть меню':'Развернуть меню';
+            localStorage.setItem('sidebar',open?'open':'collapsed');
+        }
+        syncSide();
+        sideToggle.onclick=()=>{
+            clearTimeout(sideTimer);
+            sidePanel.classList.add('sliding');
+            document.documentElement.classList.toggle('sidebar-collapsed');
+            syncSide();
+            sideTimer=setTimeout(()=>{
+                sidePanel.classList.remove('sliding');
+                window.calendar?.updateSize?.();
+            },260);
+        };
+        function updateTimers() { document.querySelectorAll('.timer-display').forEach(el => {
+            if (el.dataset.active!=='1' && el.dataset.rendered) return;
+            el.dataset.rendered='1'; let seconds = parseInt(el.getAttribute('data-seconds')); if (el.getAttribute('data-active') === '1') { seconds += 1; el.setAttribute('data-seconds', seconds); } el.innerHTML = `<i class="ph ph-timer"></i> ${Math.floor(seconds / 60)}м ${seconds % 60}с`; }); }
         updateTimers(); setInterval(updateTimers, 1000);
         
-        if (document.querySelector('.kanban-list')) { document.querySelectorAll('.kanban-list').forEach(list => { new Sortable(list, { group: 'kanban', animation: 150, ghostClass: 'sortable-ghost', filter: '.task-tools, .label-tag, .readonly-task, .flow-blocked, .flow-tree', preventOnFilter: false, onEnd: function (evt) { if (evt.item.dataset.canEdit !== '1') { evt.from.insertBefore(evt.item, evt.from.children[evt.oldIndex] || null); return; } fetch(`/api/move_task/${evt.item.getAttribute('data-id')}/${evt.to.getAttribute('data-status')}`, { method: 'POST' }).then(response => { if (!response.ok) return response.json().then(data => { alert(data.error); location.reload(); }); if (evt.from !== evt.to) location.reload(); }); } }); }); }
-        const calendarEl = document.getElementById('calendar'); if (calendarEl) { const calendar = new FullCalendar.Calendar(calendarEl, { initialView: 'dayGridMonth', locale: 'ru', allDayText:'Весь день',noEventsText:'Нет задач', firstDay: 1, fixedWeekCount: false, height: 'auto', dayMaxEvents: 2,
-            titleFormat: {month:'long', year:'numeric'}, moreLinkText: n => '+' + n + ' ещё',
-            eventDidMount: ({event,el}) => {
-                el.title = event.title;
-                el.style.setProperty('--event-tone', event.backgroundColor);
-            },
-            events: '/api/calendar_tasks?project_id={{ current_project.id if current_project else "" }}', headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek' }, buttonText: { today: 'Сегодня', month: 'Месяц', week: 'Неделя' }, eventClick: function(info) { info.jsEvent.preventDefault(); if (info.event.url) window.location.href = info.event.url; } }); calendar.render(); window.calendar = calendar; }
-
+        if (document.querySelector('.kanban-list')) { document.querySelectorAll('.kanban-list').forEach(list => { new Sortable(list, { group: 'kanban', animation: 150, ghostClass: 'sortable-ghost', filter: '.finish-task, .task-tools, .label-tag, .readonly-task, .flow-blocked, .flow-tree', preventOnFilter: false, onEnd: function (evt) { if (evt.from===evt.to) return; if (evt.item.dataset.canEdit !== '1') { evt.from.insertBefore(evt.item, evt.from.children[evt.oldIndex] || null); return; } fetch(`/api/move_task/${evt.item.getAttribute('data-id')}/${evt.to.getAttribute('data-status')}`, { method: 'POST' }).then(response => { if (!response.ok) return response.json().then(data => { alert(data.error); location.reload(); }); if (evt.from !== evt.to) location.reload(); }); } }); }); }
         // --- 5. УВЕДОМЛЕНИЯ ---
         let noticeLoading=false;
         const seenKey='notices:{{ session.user_id }}';
@@ -711,8 +731,7 @@
                 pomoBtn.setAttribute('aria-expanded','false');
             }
         });
-        let searchTimeout;
-        searchInput.addEventListener('input', (e) => { clearTimeout(searchTimeout); const q = e.target.value.trim(); if (!q) { searchResults.innerHTML = ''; return; } searchTimeout = setTimeout(() => { fetch(`/api/search_tasks?q=${encodeURIComponent(q)}`).then(res => res.json()).then(tasks => { searchResults.innerHTML = ''; if (tasks.length === 0) { searchResults.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">Ничего не найдено</div>'; } else { tasks.forEach(task => { const a = document.createElement('a'); a.href = `/task/${task.id}`; a.className = 'search-result-item'; a.textContent = task.title; searchResults.appendChild(a); }); } }); }, 300); });
+
         searchModal.addEventListener('click', (e) => { if (e.target === searchModal) searchModal.classList.remove('active'); });
 
         // --- 7. ПОМОДОРО ---
@@ -774,5 +793,6 @@
     </script>
     <script src="{{ url_for('static', filename='team.js', v='022') }}"></script>
     <script src="{{ url_for('static', filename='dates.js') }}" data-zone="{{ config.APP_TIMEZONE }}"></script>
+<script src="/static/board.js?v=022d"></script>
 </body>
 </html>

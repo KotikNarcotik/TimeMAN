@@ -2,6 +2,7 @@
     <div class="priority-strip priority-strip-{{ task['priority'] }}"></div>
     
     <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+        {% if task.can_edit and task.status!='done' and not task.locked %}<button type="button" class="finish-task" data-complete="{{ task.id }}" data-status="done" title="Завершить задачу" aria-label="Завершить задачу"><i class="ph ph-check"></i></button>{% endif %}
         <a href="/task/{{ task['id'] }}" class="card-title">{{ task['title'] }}</a>
         <div class="task-tools">
         {% if task.comments %}<a href="/task/{{ task.id }}#discussion" title="Комментарии"><i class="ph ph-chat-circle"></i>{{ task.comments }}</a>{% endif %}
@@ -61,7 +62,7 @@
     <div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px;">
         {% for lbl in task['labels'] %}
             {% set allowed = not lbl.project_id or task.can_manage_labels %}
-            <span class="label-tag" title="{{ 'Тег проекта' if lbl.project_id else 'Личный тег' }}"
+            <span class="label-tag" data-card-label="{{ lbl.id }}" title="{{ 'Тег проекта' if lbl.project_id else 'Личный тег' }}"
                   style="--label-color: {{ lbl.color }}; cursor: {{ 'grab' if allowed else 'default' }};"
                   draggable="{{ 'true' if allowed else 'false' }}"
                   onmousedown="event.stopPropagation()"

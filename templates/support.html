@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Поддержка · TimeMAN</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='022') }}">
+    <link rel="icon" href="{{ url_for('static', filename='hourglass.svg') }}" type="image/svg+xml">
+    <link rel="stylesheet" href="/static/vendor/phosphor.css?v=022">
+    <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-theme');</script>
+    <link rel="stylesheet" href="/static/workspace.css?v=022d">
+    <script id="tm-config" type="application/json">{{ dict(prefs=pref,colors=options.COLORS,uid=session.get('user_id'),defaults=options.DEFAULTS)|tojson }}</script>
+    <script src="/static/workspace.js?v=022d"></script>
+</head>
+<body class="app-body team-page-body">
+    <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
+    <main class="team-page team-workspace">
+
+<section class="glass-panel team-panel helpdesk">
+<header><a class="btn-secondary {{ 'team-back' if not ticket }}" href="{{ '/support' if ticket else '/' }}"><i class="ph ph-arrow-left"></i>{{ 'К обращениям' if ticket else 'Назад' }}</a>
+<h2><i class="ph ph-headphones"></i> Поддержка</h2>{% if staff %}<a href="/admin">Админ-панель</a>{% endif %}</header>
+{% if not ticket %}
+{% if not staff %}
+<form method="post">
+<h3>Новое обращение</h3>
+<label>Категория<select name="category">{% for k,v in kinds.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+<input name="subject" required maxlength="100" placeholder="Тема обращения" aria-label="Тема">
+<textarea name="body" required maxlength="3000" rows="4" placeholder="Опиши ситуацию. Не отправляй пароли и коды доступа." aria-label="Сообщение"></textarea>
+<button class="btn-primary">Отправить</button>
+</form>
+{% endif %}
+<h3>{{ 'Обращения пользователей' if staff else 'Мои обращения' }}</h3>
+<nav><a href="/support" class="{{ 'chosen' if not status }}">Все</a>{% for k,v in states.items() %}<a href="?state={{ k }}" class="{{ 'chosen' if k==status }}">{{ v }}</a>{% endfor %}</nav>
+{% for t in tickets %}
+<a class="ticket-row" href="/support/{{ t.id }}"><div><b>{{ t.subject }}</b><small>№{{ t.id }} · {{ kinds[t.category] }} · @{{ t.username }} · {{ t.updated[:16]|replace('T',' ') }}</small></div><span class="case-{{ t.state }}">{{ states[t.state] }}</span></a>
+{% else %}<p>Здесь пока нет обращений.</p>{% endfor %}
+{% else %}
+<h3>№{{ ticket.id }} · {{ ticket.subject }}</h3>
+<small>{{ kinds[ticket.category] }} · @{{ ticket.username }} · {{ states[ticket.state] }}</small>
+<div class="ticket-chat">{% for post in posts %}<article class="{{ 'own-post' if post.uid==session.user_id }}"><small>{{ '@' ~ ticket.username if post.uid==ticket.uid else 'Поддержка' }} · {{ post.created[:16]|replace('T',' ') }}</small><p>{{ post.body }}</p></article>{% endfor %}</div>
+{% if staff %}
+<form method="post" class="case-controls"><label>Статус<select name="state">{% for k,v in states.items() %}<option value="{{ k }}" {{ 'selected' if k==ticket.state }}>{{ v }}</option>{% endfor %}</select></label><button class="btn-secondary">Сохранить</button></form>
+{% endif %}
+{% if ticket.state!='closed' %}
+<form method="post"><textarea name="body" maxlength="3000" required rows="3" placeholder="Написать ответ…" aria-label="Ответ"></textarea><button class="btn-primary">Ответить</button></form>
+{% else %}<p>Обращение закрыто.</p>{% endif %}
+{% endif %}
+</section></main>
+<script src="/static/team.js?v=022"></script>
+<script>const threadBox=document.querySelector('.ticket-chat');if(threadBox)threadBox.scrollTop=threadBox.scrollHeight;</script>
+</body></html>

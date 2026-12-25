@@ -11,12 +11,24 @@ BACKGROUNDS = ['Северное сияние','Волны','Туманност�
 COLORS = ['#6366f1','#2563eb','#008891','#16835d','#c45c12','#d54155','#be438b','#596478']
 WIDGETS = dict(late='Просроченные',day='Сегодня',pins='Закреплённые',soon='Ближайшие сроки',
  reminders='Напоминания',week='Неделя')
-FIELDS = dict(compact='Компактные карточки',motion='Отключить анимации',clock='Скрыть часы',
+FIELDS = dict(counts='Скрыть счётчики задач в проектах',compact='Компактные карточки',motion='Отключить анимации',clock='Скрыть часы',
  stats='Скрыть статистику',people='Скрыть участников на карточках',tags='Скрыть метки на карточках')
 DEFAULTS = dict(theme='local',bg=0,accent=0,intensity=100,glass=65,tone=0,name='',off=[],mute=[],
  quiet=False,start='23:00',end='08:00',dnd=False,hide=[],widgets=[],private=False)
 
 def migrate(c):
+    c.execute("""CREATE TABLE IF NOT EXISTS tickets(
+        id INTEGER PRIMARY KEY, uid INTEGER NOT NULL, category TEXT NOT NULL, subject TEXT NOT NULL,
+        state TEXT NOT NULL DEFAULT 'waiting', updated TEXT NOT NULL)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS ticket_posts(
+        id INTEGER PRIMARY KEY, ticket INTEGER NOT NULL, uid INTEGER NOT NULL, body TEXT NOT NULL, created TEXT NOT NULL)""")
+    c.execute("CREATE INDEX IF NOT EXISTS ticket_thread ON ticket_posts(ticket,id)")
+    c.execute("CREATE INDEX IF NOT EXISTS user_tickets ON tickets(uid,updated)")
+    c.execute("""CREATE TRIGGER IF NOT EXISTS clean_tickets AFTER DELETE ON users BEGIN
+        DELETE FROM ticket_posts WHERE ticket IN (SELECT id FROM tickets WHERE uid=OLD.id);
+        DELETE FROM tickets WHERE uid=OLD.id; END""")
+    c.execute("CREATE INDEX IF NOT EXISTS project_open_tasks ON tasks(project_id,is_deleted,status)")
+
     for table,cols in {
         'users':{'prefs':"TEXT DEFAULT '{}'",'joined':'TEXT','focus_count':'INTEGER DEFAULT 0'},
         'tasks':{'gantt_start':'TEXT','team_pin':'INTEGER DEFAULT 0','completed':'TEXT'},
