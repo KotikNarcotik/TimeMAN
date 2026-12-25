@@ -406,7 +406,21 @@ body.app-body {font-kerning:normal}
 #sidebar .sidebar-header h2{white-space:nowrap}
 #sidebar .sidebar-nav .nav-item{height:40px;white-space:nowrap}
 #sidebar .sidebar-nav .nav-item i{font-size:20px;flex-shrink:0}
-#sidebar .sidebar-projects{overflow-x:hidden;scrollbar-width:thin}
+#sidebar .sidebar-projects{overflow-x:hidden;--rail:color-mix(in srgb,var(--accent) 38%,transparent)}
+#sidebar .sidebar-projects:hover{--rail:color-mix(in srgb,var(--accent) 68%,transparent)}
+@supports selector(::-webkit-scrollbar){
+ #sidebar .sidebar-projects{scrollbar-width:auto;scrollbar-color:auto}
+ #sidebar .sidebar-projects::-webkit-scrollbar{width:7px}
+ #sidebar .sidebar-projects::-webkit-scrollbar-button{display:none;width:0;height:0}
+ #sidebar .sidebar-projects::-webkit-scrollbar-track{background:transparent;margin-block:8px}
+ #sidebar .sidebar-projects::-webkit-scrollbar-thumb{border:1px solid transparent;border-radius:20px;background:linear-gradient(var(--rail),color-mix(in srgb,var(--rail) 75%,#9f82ff)) padding-box}
+ #sidebar .sidebar-projects::-webkit-scrollbar-thumb:hover{background:var(--accent) padding-box}
+}
+@supports not selector(::-webkit-scrollbar){
+ #sidebar .sidebar-projects{scrollbar-width:thin;scrollbar-color:var(--rail) transparent}
+}
+.sidebar-collapsed #sidebar .sidebar-projects{scrollbar-width:none}
+.sidebar-collapsed #sidebar .sidebar-projects::-webkit-scrollbar{width:0}
 #sidebar .sidebar-footer .nav-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html:not(.sidebar-collapsed) #sidebar.sliding>*{width:259px;min-width:259px}
 .sidebar-collapsed #sidebar.sliding>*{width:69px;min-width:69px}

@@ -463,6 +463,9 @@ def bot_add_task():
         return jsonify({"success": False, "error": "User not linked"})
         
     project_id = None
+    if len(text)>500:
+        conn.close()
+        return jsonify(success=False,error='Сократи название до 500 символов')
     title = text
 
     estimate_match = re.search(r'\s+~(\d+)\s*(мин|м|minutes?|m|ч|час(?:а|ов)?|h|hours?|д|дн|days?)\s*$', title, re.IGNORECASE)
@@ -481,7 +484,16 @@ def bot_add_task():
             return jsonify({"success": False, "error": "Время должно быть от 1 минуты до 7 дней"})
         title = title[:estimate_match.start()].strip()
     
-    if title.startswith('#'):
+    priority = data.get('priority','Обычный')
+    if priority not in ('Высокий','Обычный','Низкий'):
+        conn.close()
+        return jsonify(success=False,error='Некорректный приоритет')
+    if data.get('project_id'):
+        project_id = data['project_id']
+        if type(project_id) is not int or not can_create_in_project(conn, project_id, user['id']):
+            conn.close()
+            return jsonify(success=False,error='Нет прав создавать задачи в этом проекте'),403
+    elif title.startswith('#'):
         parts = title.split(' ', 1)
         project_name = parts[0][1:] 
         title = parts[1] if len(parts) > 1 else "Без названия"
@@ -510,12 +522,12 @@ def bot_add_task():
     if not title:
         conn.close()
         return jsonify({"success": False, "error": "У задачи должен быть заголовок"})
-    conn.execute('''INSERT INTO tasks (user_id, project_id, title, priority, estimated_min, due_date, due_time)
+    inserted = conn.execute('''INSERT INTO tasks (user_id, project_id, title, priority, estimated_min, due_date, due_time)
                     VALUES (?, ?, ?, ?, ?, ?, ?)''',
-                 (user['id'], project_id, title, 'Обычный', estimated_min, due_date, due_time))
+                 (user['id'], project_id, title, priority, estimated_min, due_date, due_time))
     log_team(conn, project_id, 'Создание задачи через Telegram · ' + title, nick(conn, user['id']))
     conn.commit(); conn.close()
-    return jsonify({"success": True, "title": title, "estimated_min": estimated_min})
+    return jsonify({"success": True, "title": title, "estimated_min": estimated_min, "id": inserted.lastrowid})
 
 # --- API УВЕДОМЛЕНИЙ ---
 @app.route("/api/notifications")
@@ -616,15 +628,35 @@ def bot_due_notifications():
         p=updates.prefs({'prefs':raw})
         return not updates.silent(p,app_now()) and kind+'tg' not in p['off'] and pid not in p['mute']
     conn.create_function('delivery',3,allowed)
-    due = conn.execute('''SELECT n.id, n.message, n.remind_at, n.created_at, u.telegram_id
+    due = conn.execute('''SELECT n.id, n.message, n.remind_at, n.created_at, n.target, n.kind, u.telegram_id, u.id AS recipient
                           FROM notifications n JOIN users u ON u.id = n.user_id
                           WHERE n.telegram_reminder = 1 AND n.telegram_sent = 0
                             AND (n.remind_at IS NULL OR n.remind_at <= ?)
                             AND u.telegram_id IS NOT NULL AND delivery(u.prefs,n.kind,n.pid)
                           ORDER BY COALESCE(n.remind_at, n.created_at) LIMIT 50''',
                        (app_now().isoformat(timespec='minutes'),)).fetchall()
+    result=[]
+    permissions={}
+    for row in due:
+        item=dict(row)
+        target=re.fullmatch(r'/task/(\d+)(?:#.*)?',item.get('target') or '')
+        if target:
+            uid=item.pop('recipient')
+            tid=int(target[1])
+            if (uid,tid) not in permissions:
+                task=get_accessible_task(conn,tid,uid)
+                permissions[uid,tid]=(
+                    bool(task),bool(task and task['status']!='done' and can_edit_task(conn,task,uid)))
+            visible,item['can_finish']=permissions[uid,tid]
+            if not visible:
+                conn.execute('UPDATE notifications SET telegram_sent=1 WHERE id=?',(item['id'],))
+                continue
+        else:
+            item.pop('recipient')
+        result.append(item)
+    conn.commit()
     conn.close()
-    return jsonify([dict(row) for row in due])
+    return jsonify(result)
 
 @app.route("/api/bot/mark_notification_sent", methods=['POST'])
 @app.route("/api/bot/mark_reminder_sent", methods=['POST'])
@@ -639,9 +671,9 @@ def bot_mark_notification_sent():
         return jsonify({"success": False, "error": "Missing data"}), 400
     conn = db.get_db_connection()
     cur = conn.execute('''UPDATE notifications SET telegram_sent = 1
-                          WHERE id = ? AND telegram_reminder = 1 AND user_id =
+                          WHERE id = ? AND telegram_reminder = 1 AND (? OR remind_at IS ?) AND user_id =
                             (SELECT id FROM users WHERE telegram_id = ?)''',
-                       (notification_id, tg_id))
+                       (notification_id, 'expected' not in data, data.get('expected'), tg_id))
     conn.commit(); conn.close()
     return jsonify({"success": cur.rowcount > 0})
 
@@ -1773,13 +1805,20 @@ def api_move_task(task_id, new_status):
     if 'user_id' not in session: return jsonify({"error": "Unauthorized"}), 401
     if new_status not in ALLOWED_STATUSES:
         return jsonify({"error": "Некорректный статус"}), 400
+    return move_for_user(task_id, new_status, session['user_id'])
+
+
+def move_for_user(task_id, new_status, uid, telegram_id=None):
     conn = db.get_db_connection()
     conn.execute("BEGIN IMMEDIATE")
-    task = get_accessible_task(conn, task_id, session['user_id'])
+    if telegram_id is not None and not conn.execute('SELECT 1 FROM users WHERE id=? AND telegram_id=?',(uid,telegram_id)).fetchone():
+        conn.close()
+        return jsonify(error='Изменилась привязка профиля'),403
+    task = get_accessible_task(conn, task_id, uid)
     if not task:
         conn.close()
         return jsonify({"error": "Задача не найдена"}), 404
-    if not can_edit_task(conn, task, session['user_id']):
+    if not can_edit_task(conn, task, uid):
         conn.close(); return jsonify({"error": "Недостаточно прав"}), 403
     graph = workflow.Graph(conn,task['project_id'])
     if graph.locked(task_id) and new_status!='todo':
@@ -2120,7 +2159,8 @@ def admin_panel():
     conn.close()
     return render_template('admin.html', users=users, total_users=total_users, total_tasks=total_tasks)
 
-import sys, workspace, release
+import sys, workspace, release, bot_views
+bot_views.install(app, sys.modules[__name__])
 release.install(app, sys.modules[__name__])
 workspace.install(app, sys.modules[__name__])
 
