@@ -567,57 +567,6 @@ input[type="number"] { -moz-appearance: textfield; }
 .dark-theme .ql-snow .ql-picker-label, .dark-theme .ql-snow .ql-picker-item {
     color: var(--text-color) !important;
 }
-/* Стили для Помодоро */
-.pomo-panel { 
-    position: fixed; 
-    bottom: 80px; 
-    right: 20px; 
-    width: 250px; 
-    background: #1e293b; 
-    border: 1px solid #334155; 
-    border-radius: 12px; 
-    padding: 20px; 
-    box-shadow: 0 10px 30px rgba(0,0,0,0.5); 
-    z-index: 10001; 
-    display: none; 
-    flex-direction: column; 
-    align-items: center; 
-    color: white; 
-}
-html:not(.dark-theme) .pomo-panel { 
-    background: #ffffff; 
-    color: #0f172a; 
-    border-color: #e2e8f0; 
-}
-.pomo-panel.active { 
-    display: flex; 
-}
-.pomo-time { 
-    font-size: 40px; 
-    font-weight: 800; 
-    font-family: monospace; 
-    margin-bottom: 15px; 
-    color: #ef4444; 
-}
-.pomo-btn { 
-    width: 100%; 
-    padding: 10px; 
-    border-radius: 8px; 
-    border: none; 
-    font-weight: bold; 
-    cursor: pointer; 
-    margin-top: 10px; 
-    background: #ef4444; 
-    color: white; 
-}
-.pomo-btn:hover { 
-    background: #dc2626; 
-}
-.pomo-btn.reset { 
-    background: var(--input-bg); 
-    color: var(--text-color); 
-    border: 1px solid var(--border-color); 
-}
 
 /* Project controls */
 .team-message-list { overflow-anchor: none; height: min(260px, 42vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 8px; }
@@ -656,10 +605,6 @@ html:not(.dark-theme) .pomo-panel {
 .task-tag[aria-pressed=true] { opacity: 1; box-shadow: 0 0 0 2px var(--label-color); }
 .task-tag[aria-pressed=true]::after { content: '✓'; }
 .task-tag:disabled { cursor: default; }
-#pomo-btn { color: var(--accent); font-size: 21px; }
-#pomo-btn[aria-expanded=true] { background: var(--accent); color: white; }
-#pomo-panel { background: var(--dropdown-bg); color: var(--text-color); border-color: var(--glass-border); width: min(300px, calc(100vw - 24px)); }
-.pomo-heading strong { font-size: 14px; }
 @media (max-width: 620px) {
     .team-label-create, .team-role-assignment { flex-wrap: wrap; }
     .team-label-create input[type=text] { flex-basis: 60%; }
@@ -1101,7 +1046,7 @@ body.app-body .btn-primary:not(:disabled):hover { filter:brightness(1.08); }
 .dark-theme :is(input[type=text],input[type=password],input[type=search],textarea):focus-visible {
     outline:2px solid #65d8ff80; outline-offset:2px;
 }
-.dark-theme :is(.modal-content,.search-box,.notif-dropdown,.pomo-panel) {
+.dark-theme :is(.modal-content,.search-box,.notif-dropdown) {
     background-color:var(--dropdown-bg); border-color:#90bdff33;
     box-shadow:0 20px 70px #0205157a,inset 0 1px #def7ff0e;
 }
@@ -1156,7 +1101,7 @@ html:not(.dark-theme) .bg-blobs::after {
     --frost-edge:#cbecff2b;
     --frost-sheen:linear-gradient(145deg,#c7e7ff13,transparent 58%);
 }
-html body.app-body :is(.modal-content,.search-box,.notif-dropdown,.pomo-panel,
+html body.app-body :is(.modal-content,.search-box,.notif-dropdown,
     .tm-menu,.date-panel,.team-confirm-dialog,.team-inbox-dialog,.custom-select-options) {
     background-color:var(--frost-menu);
     background-image:var(--frost-sheen);
@@ -1220,21 +1165,21 @@ html body.app-body .btn-primary:not(:disabled) {
         transition:translate 240ms var(--tm-ease), scale 240ms var(--tm-ease);
     }
     :is(.modal-overlay:not(.active),.search-modal:not(.active),.team-inbox-overlay:not(.is-open),
-        .team-confirm-overlay.closing,.notif-dropdown:not(.active),.pomo-panel:not(.active),
+        .team-confirm-overlay.closing,.notif-dropdown:not(.active),
         .tm-menu[hidden],.date-panel:not([open])) { pointer-events:none; }
 
-    :is(.notif-dropdown,.pomo-panel,.tm-menu,.date-panel,.team-label-color-select .color-picker-options) {
+    :is(.notif-dropdown,.tm-menu,.date-panel,.team-label-color-select .color-picker-options) {
         opacity:0; scale:.965; translate:0 var(--menu-start,-5px);
         transform-origin:top center;
         transition:opacity 140ms ease,scale 165ms var(--tm-ease),translate 165ms var(--tm-ease);
         transition:opacity 140ms ease,scale 165ms var(--tm-ease),translate 165ms var(--tm-ease),
                    display 165ms allow-discrete,overlay 165ms allow-discrete;
     }
-    :is(.notif-dropdown,.pomo-panel,.tm-menu.above) {
+    :is(.notif-dropdown,.tm-menu.above) {
         --menu-start:7px; transform-origin:bottom right;
     }
     .date-panel { transform-origin:center; --menu-start:8px; }
-    :is(.notif-dropdown.active,.pomo-panel.active,.tm-menu:not([hidden]),.date-panel[open],
+    :is(.notif-dropdown.active,.tm-menu:not([hidden]),.date-panel[open],
         .team-label-color-select.open .color-picker-options) {
         opacity:1; scale:1; translate:0 0;
     }
@@ -1250,7 +1195,7 @@ html body.app-body .btn-primary:not(:disabled) {
         > :is(.modal-content,.search-box,.team-inbox-dialog,.team-confirm-dialog) {
             translate:0 12px; scale:.975;
         }
-        :is(.notif-dropdown.active,.pomo-panel.active,.tm-menu:not([hidden]),.date-panel[open],
+        :is(.notif-dropdown.active,.tm-menu:not([hidden]),.date-panel[open],
             .team-label-color-select.open .color-picker-options) {
             opacity:0; scale:.965; translate:0 var(--menu-start,-5px);
         }

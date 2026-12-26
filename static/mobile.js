@@ -7,12 +7,13 @@
     function drawer(value,focus=false){
         root.classList.toggle('drawer-visible',value);
         sidebar.inert=small.matches&&!value;
-        main.inert=dock.inert=value;
+        main.inert=dock.inert=$('.phone-nav').inert=value;
+        $('#phone-menu').setAttribute('aria-expanded',String(value));
         open.setAttribute('aria-expanded',String(value));
         if(small.matches){
             close.title='Закрыть меню';
             close.setAttribute('aria-expanded',String(value));
-            if(focus)(value?close:open).focus({preventScroll:true});
+            if(focus)(value?close:matchMedia('(max-width:700px)').matches?$('#phone-menu'):open).focus({preventScroll:true});
         }
     }
     function layout(){
@@ -34,13 +35,23 @@
     const narrow=matchMedia('(max-width:700px)');
     const filter=$('.top-actions .search-form'), globalInput=$('#global-search-input');
     const originalPlaceholder=globalInput.placeholder;
+    const header=$('.top-bar');
+    function updateHeader(){
+        header.classList.toggle('is-scrolled',narrow.matches && window.scrollY>2);
+    }
+    window.addEventListener('scroll',updateHeader,{passive:true});
+    narrow.addEventListener('change',updateHeader);
+    updateHeader();
     function searchLayout(){
         if(narrow.matches){
             $('.search-box').prepend(filter);
+            $('.top-actions').before(dock,$('#theme-toggle'));
             filter.querySelector('.search-input').placeholder='Поиск в текущем разделе';
             globalInput.placeholder='Поиск по всем задачам';
         }else{
             $('.top-actions').prepend(filter);
+            $('.phone-nav').after(dock);
+            $('.top-actions').append($('#theme-toggle'));
             filter.querySelector('.search-input').placeholder='Поиск...';
             globalInput.placeholder=originalPlaceholder;
         }
@@ -52,21 +63,66 @@
         $('#global-search-input').focus();
     };
     document.querySelectorAll('.view-btn').forEach((a,i)=>a.setAttribute('aria-label',['Доска','Список','Календарь','Диаграмма Ганта'][i]));
+    const views=$('.phone-views');
+    document.addEventListener('click',e=>{
+        if(!views.contains(e.target)||e.target.closest('a'))views.open=false;
+    },true);
+    document.addEventListener('keydown',e=>{
+        if(e.key==='Escape'&&views.open){
+            views.open=false;
+            views.querySelector('summary').focus();
+        }
+    });
+    narrow.addEventListener('change',()=>views.open=false);
+    const compose=$('#phone-compose'), slot=$('#add-slot'), add=$('#phone-add');
+    const form=slot?.querySelector('.add-task-container');
+    $('#phone-menu').onclick=()=>drawer(true,true);
+    if(form){
+        add.onclick=()=>{
+            compose.append(form);
+            compose.showModal();
+            form.querySelector('.main-input').focus();
+        };
+        compose.querySelector('button').onclick=()=>compose.close();
+        compose.addEventListener('click',e=>{
+            if(e.target===compose && e.clientY<compose.getBoundingClientRect().top)compose.close();
+        });
+        compose.onclose=()=>slot.append(form);
+        narrow.addEventListener('change',()=>{if(!narrow.matches)compose.close()});
+    }else add.hidden=true;
     const board=$('.kanban-board');
     if(board){
         const tabs=[...document.querySelectorAll('[data-column]')];
         const cols=[...board.querySelectorAll('.kanban-column')];
-        const update=()=>{
-            const distance=cols.map(c=>Math.abs(c.getBoundingClientRect().left-board.getBoundingClientRect().left-12));
-            const index=distance.indexOf(Math.min(...distance));
-            tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
-        };
-        tabs.forEach((b,i)=>b.onclick=()=>{
-            board.scrollTo({left:cols[i].offsetLeft-cols[0].offsetLeft,behavior:root.matches('[data-hide~=motion]')||matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
+        const key='column:'+location.pathname+location.search;
+        let index=Math.max(0,tabs.findIndex(b=>b.dataset.column===sessionStorage.getItem(key)));
+        function select(i){
+            index=i;
+            tabs.forEach((b,n)=>{
+                b.setAttribute('aria-pressed',String(n===i));
+                cols[n].classList.toggle('phone-current',n===i);
+            });
+            sessionStorage.setItem(key,tabs[i].dataset.column);
+        }
+        tabs.forEach((b,i)=>b.onclick=()=>select(i));
+        select(index);
+        let start;
+        board.addEventListener('touchstart',e=>{
+            start=e.touches.length===1?e.touches[0]:null;
+        },{passive:true});
+        board.addEventListener('touchend',e=>{
+            if(!narrow.matches||!start)return;
+            const dx=e.changedTouches[0].clientX-start.clientX;
+            const dy=e.changedTouches[0].clientY-start.clientY;
+            if(Math.abs(dx)>Math.max(55,Math.abs(dy)*2)){
+                const next=index-Math.sign(dx);
+                if(tabs[next])select(next);
+            }
+            start=null;
+        },{passive:true});
+        narrow.addEventListener('change',()=>{
+            board.querySelectorAll('.kanban-list').forEach(el=>window.Sortable?.get(el)?.option('disabled',narrow.matches));
         });
-        board.addEventListener('scroll',update,{passive:true});
-        new ResizeObserver(update).observe(board);
-        update();
     }
     document.addEventListener('click',async e=>{
         const b=e.target.closest('[data-move]');

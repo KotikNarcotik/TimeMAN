@@ -4,7 +4,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta charset="UTF-8">
     <title>TimeMAN — Рабочее пространство</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='022') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='030') }}">
     <link rel="icon" href="{{ url_for('static', filename='hourglass.svg') }}" type="image/svg+xml">
     
     <link rel="stylesheet" href="/static/vendor/phosphor.css?v=022">
@@ -97,37 +97,15 @@
         .search-result-item { padding: 15px 20px; border-bottom: 1px solid var(--border-color); cursor: pointer; color: var(--text-color); text-decoration: none; display: block; font-size: 16px; }
         .search-result-item:hover { background: var(--item-bg); color: var(--accent); }
 
-        /* ПОМОДОРО */
-        .pomo-panel { position: fixed; bottom: 80px; right: 20px; width: 250px; background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); z-index: 10001; display: none; flex-direction: column; align-items: center; color: white; }
-        html:not(.dark-theme) .pomo-panel { background: #ffffff; color: #0f172a; border-color: #e2e8f0; }
-        .pomo-panel.active { display: flex; }
-        .pomo-time { font-size: 40px; font-weight: 800; font-family: monospace; margin-bottom: 15px; color: #ef4444; }
-        .pomo-btn { width: 100%; padding: 10px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; margin-top: 10px; background: #ef4444; color: white; }
-        .pomo-btn:hover { background: #dc2626; }
-        .pomo-btn.reset { background: var(--input-bg); color: var(--text-color); border: 1px solid var(--border-color); }
-        .pomo-panel { bottom: 82px; right: 355px; width: 270px; background: var(--dropdown-bg); border-color: var(--glass-border); border-radius: 20px; padding: 18px; box-shadow: var(--glass-shadow); backdrop-filter: var(--glass-blur); z-index: 9999; color: var(--text-color); }
-        .pomo-heading { width: 100%; display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-        .pomo-mode { font-size: 11px; font-weight: 800; letter-spacing: .08em; color: var(--text-muted); text-transform: uppercase; }
-        .pomo-dial { --pomo-color: var(--accent); --pomo-progress: 100%; width: 150px; height: 150px; display: grid; place-items: center; border-radius: 50%; margin: 3px 0 14px; background: conic-gradient(var(--pomo-color) var(--pomo-progress), var(--border-color) 0); transition: background .3s ease; }
-        .pomo-dial-inner { width: 130px; height: 130px; display: grid; place-items: center; border-radius: 50%; background: var(--dropdown-bg); box-shadow: inset 0 0 0 1px var(--glass-border); }
-        .pomo-time { font-size: 34px; margin: 0; letter-spacing: -.05em; color: var(--pomo-color, var(--accent)); }
-        .pomo-durations { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
-        .pomo-duration { display: flex; align-items: center; gap: 6px; padding: 7px 9px; border-radius: 10px; background: var(--input-bg); border: 1px solid var(--border-color); color: var(--text-muted); font-size: 11px; }
-        .pomo-duration input { min-width: 0; width: 38px; border: 0; outline: 0; background: transparent; color: var(--text-color); font-weight: 700; text-align: center; }
-        .pomo-actions { display: flex; width: 100%; gap: 8px; margin-top: 12px; }
-        .pomo-actions .pomo-btn { flex: 1; margin-top: 0; background: var(--pomo-color, var(--accent)); transition: transform .18s ease, filter .18s ease; }
-        .pomo-actions .pomo-btn:hover { filter: brightness(.94); transform: translateY(-1px); }
-        .pomo-actions .pomo-btn.reset { flex: 0 0 42px; background: var(--input-bg); }
         .project-type-caption { margin: 14px 0 6px; padding: 0 10px; color: var(--text-muted); font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
         .team-project-entry { display: flex; align-items: center; gap: 5px; padding-right: 5px; }
         .team-project-entry .project-item { flex: 1; min-width: 0; }
         .team-project-tools { display: flex; align-items: center; gap: 3px; }
-        @media (max-width: 700px) { .pomo-panel { top: 12px; right: 12px; bottom: auto; width: min(270px, calc(100vw - 60px)); } .notif-dropdown { max-height: 320px; } }
     </style>
     <link rel="stylesheet" href="/static/workspace.css?v=022f">
     <script id="tm-config" type="application/json">{{ dict(prefs=pref,colors=options.COLORS,uid=session.get('user_id'),defaults=options.DEFAULTS)|tojson }}</script>
     <script src="/static/workspace.js?v=022d"></script>
-    <link rel="stylesheet" href="/static/mobile.css?v=024">
+    <link rel="stylesheet" href="/static/mobile.css?v=030c">
 </head>
 <body class="app-body">
     <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
@@ -251,7 +229,10 @@
     <main class="main-content">
         {% for note in get_flashed_messages() %}<div class="team-alert">{{ note }}</div>{% endfor %}
         <header class="top-bar glass-panel">
-            <button id="drawer-open" class="btn-icon handheld" aria-label="Меню" aria-controls="sidebar" aria-expanded="false"><i class="ph ph-list"></i></button><h1 class="page-title">{% if home %}Сегодня{% elif current_project %}{{ current_project['name'] }}{% elif current_label %}Тег: {{ current_label['name'] }}{% else %}Все задачи{% endif %}</h1>
+            <button id="drawer-open" class="btn-icon handheld" aria-label="Меню" aria-controls="sidebar" aria-expanded="false"><i class="ph ph-list"></i></button><h1 class="page-title">
+                {{ 'Сегодня' if home else {'board':'Доска','list':'Список задач','calendar':'Календарь','gantt':'Диаграмма Ганта'}.get(current_view,'Задачи') }}
+                {% if current_project or current_label %}<small>{{ current_project.name if current_project else 'Тег · ' ~ current_label.name }}</small>{% endif %}
+            </h1>
             <button class="btn-icon handheld" id="phone-search" aria-label="Поиск"><i class="ph ph-magnifying-glass"></i></button><div class="top-actions">
                 <form action="/" method="GET" class="search-form">
                     {% if current_project %}<input type="hidden" name="project_id" value="{{ current_project['id'] }}">{% endif %}
@@ -266,7 +247,7 @@
                     <a href="/?project_id={{ current_project['id'] if current_project else '' }}&label_id={{ current_label['id'] if current_label else '' }}&view=calendar&q={{ search_query }}" class="view-btn {% if current_view == 'calendar' %}active{% endif %}"><i class="ph ph-calendar-blank"></i></a>
                     <a href="/?project_id={{ current_project['id'] if current_project else '' }}&label_id={{ current_label['id'] if current_label else '' }}&view=gantt&q={{ search_query }}" class="view-btn {% if current_view == 'gantt' %}active{% endif %}"><i class="ph ph-chart-bar"></i></a>
                 </div>
-                <button id="theme-toggle" class="theme-btn"><i class="ph ph-sun"></i></button>
+                <button id="theme-toggle" aria-label="Сменить тему" class="theme-btn"><i class="ph ph-sun"></i></button>
             </div>
         </header>
 
@@ -278,7 +259,9 @@
             <div class="dash-card glass-panel"><div class="dash-icon" style="color: #ef4444;"><i class="ph ph-warning-circle"></i></div><div><div class="dash-val">{{ stats.overdue }}</div><div class="dash-label">Просрочено</div></div></div>
         </div>
 
+        {% endif %}
         {% if not current_project or not project_access or project_access['role'] == 'owner' or project_access['can_create_tasks'] %}
+        <div id="add-slot" {{ 'hidden' if home }}>
         <div class="add-task-container" style="position: relative; z-index: 100;">
             <form action="/add_task" method="POST" class="inline-form glass-panel">
                 <input type="hidden" name="project_id" value="{{ current_project['id'] if current_project else '' }}">
@@ -307,10 +290,12 @@
                 <button type="submit" class="btn-primary"><i class="ph ph-plus"></i> Создать</button>
             </form>
         </div>
+        </div>
         {% elif current_project %}
         <div class="glass-panel team-no-permission">Создание задач недоступно для твоей роли в этом проекте.</div>
         {% endif %}
 
+        {% if not home %}
         {% if current_view == 'board' %}
         {% if project_access and (project_access.branches or project_access.dependencies) %}
         <div class="board-options" data-pref="board-{{ session.user_id }}-{{ project_access.id }}">
@@ -376,7 +361,7 @@
         <dialog id="cal-pop" class="tm-action-dialog"><section class="confirm-body"><h3></h3><p></p><div class="flow-line"><button type="button" class="btn-secondary">Закрыть</button><a class="btn-primary">Открыть задачу</a></div></section></dialog></div>
         {% elif current_view == 'gantt' %}
         <section class="timeline glass-panel" data-project="{{ current_project.id if current_project else '' }}" data-today="{{ timeline_today }}">
-            <header><strong><i class="ph ph-chart-bar"></i> Диаграмма Ганта</strong>
+            <header>
             <button type="button" class="btn-secondary" data-now>Сегодня</button></header>
             <p role="status">Загружаем задачи…</p>
             <div class="timeline-window"></div>
@@ -384,14 +369,29 @@
         {% endif %}
         {% endif %}
     </main>
+    <nav class="phone-nav" aria-label="Основные разделы">
+        <a href="/?view=today" {% if home %}aria-current="page"{% endif %}><i class="ph ph-sun-horizon"></i>Сегодня</a>
+        <details class="phone-views">
+            <summary {% if not home and current_view != 'calendar' %}class="active"{% endif %}><i class="ph ph-list-checks"></i>Задачи</summary>
+            <div>
+            {% for mode, icon, name in [('board','kanban','Доска'),('list','list-bullets','Список задач'),('gantt','chart-bar','Диаграмма Ганта')] %}
+                <a href="/?view={{ mode }}&project_id={{ current_project.id if current_project else '' }}&label_id={{ current_label.id if current_label else '' }}&q={{ (search_query or '')|urlencode }}" {% if not home and current_view == mode %}aria-current="page"{% endif %}><i class="ph ph-{{ icon }}"></i>{{ name }}</a>
+            {% endfor %}
+            </div>
+        </details>
+        <button id="phone-add" aria-label="Новая задача" aria-haspopup="dialog"><i class="ph ph-plus"></i></button>
+        <a href="/?view=calendar&project_id={{ current_project.id if current_project else '' }}&label_id={{ current_label.id if current_label else '' }}" {% if current_view == 'calendar' %}aria-current="page"{% endif %}><i class="ph ph-calendar-blank"></i>Календарь</a>
+        <button id="phone-menu" aria-controls="sidebar" aria-expanded="false"><i class="ph ph-list"></i>Меню</button>
+    </nav>
+    <dialog id="phone-compose" aria-labelledby="compose-title">
+        <header><strong id="compose-title">Новая задача</strong><button class="btn-icon" aria-label="Закрыть" type="button"><i class="ph ph-x"></i></button></header>
+    </dialog>
 
-    <!-- НИЖНИЙ ПРАВЫЙ УГОЛ: ЧАСЫ, ПОМОДОРО И КОЛОКОЛЬЧИК -->
     <div class="bottom-right-widget">
         <div class="clock-widget" id="clock">
             <i class="ph ph-clock"></i> <span id="clock-time">00:00:00</span>
         </div>
         
-        <button class="bell-btn-widget" id="pomo-btn" type="button" title="Режим фокусировки" aria-label="Режим фокусировки" aria-expanded="false"><i class="ph ph-target"></i></button>
 
         <button class="bell-btn-widget team-inbox-trigger" id="team-inbox-btn" type="button" title="Сообщения команд">
             <i class="ph ph-chat-circle-dots"></i>
@@ -399,7 +399,7 @@
         </button>
         
         <div class="bell-container">
-            <button class="bell-btn-widget" id="bell-btn" type="button">
+            <button class="bell-btn-widget" id="bell-btn" aria-label="Уведомления" type="button">
                 <i class="ph ph-bell"></i>
                 <span id="notif-badge" class="bell-badge" style="display: none;">0</span>
             </button>
@@ -449,16 +449,6 @@
         </section>
     </div>
 
-    <!-- ПАНЕЛЬ ПОМОДОРО -->
-    <div class="pomo-panel" id="pomo-panel">
-        <div class="pomo-heading"><strong>Режим фокусировки</strong><span class="pomo-mode" id="pomo-mode">Фокус</span></div>
-        <div class="pomo-dial" id="pomo-dial"><div class="pomo-dial-inner"><div class="pomo-time" id="pomo-time">25:00</div></div></div>
-        <div class="pomo-durations">
-            <label class="pomo-duration"><i class="ph ph-target"></i> Фокус <input id="pomo-focus-minutes" type="number" min="1" max="180" value="25" aria-label="Минуты фокуса"></label>
-            <label class="pomo-duration"><i class="ph ph-coffee"></i> Перерыв <input id="pomo-break-minutes" type="number" min="1" max="60" value="5" aria-label="Минуты перерыва"></label>
-        </div>
-        <div class="pomo-actions"><button class="pomo-btn" id="pomo-start">Старт</button><button class="pomo-btn reset" id="pomo-reset" title="Сбросить"><i class="ph ph-arrow-counter-clockwise"></i></button></div>
-    </div>
 
     <!-- МОДАЛЬНОЕ ОКНО НАСТРОЕК -->
     {% include 'preferences.html' %}
@@ -638,7 +628,7 @@
             el.dataset.rendered='1'; let seconds = parseInt(el.getAttribute('data-seconds')); if (el.getAttribute('data-active') === '1') { seconds += 1; el.setAttribute('data-seconds', seconds); } el.innerHTML = `<i class="ph ph-timer"></i> ${Math.floor(seconds / 60)}м ${seconds % 60}с`; }); }
         updateTimers(); setInterval(updateTimers, 1000);
         
-        if (document.querySelector('.kanban-list')) { document.querySelectorAll('.kanban-list').forEach(list => { new Sortable(list, { group: 'kanban', delayOnTouchOnly:true,delay:260,touchStartThreshold:5, animation: 150, ghostClass: 'sortable-ghost', filter: '.finish-task, .task-tools, .label-tag, .readonly-task, .flow-blocked, .flow-tree', preventOnFilter: false, onEnd: function (evt) { if (evt.from===evt.to) return; if (evt.item.dataset.canEdit !== '1') { evt.from.insertBefore(evt.item, evt.from.children[evt.oldIndex] || null); return; } fetch(`/api/move_task/${evt.item.getAttribute('data-id')}/${evt.to.getAttribute('data-status')}`, { method: 'POST' }).then(response => { if (!response.ok) return response.json().then(data => { alert(data.error); location.reload(); }); if (evt.from !== evt.to) location.reload(); }); } }); }); }
+        if (document.querySelector('.kanban-list')) { document.querySelectorAll('.kanban-list').forEach(list => { new Sortable(list, { disabled:matchMedia('(max-width:700px)').matches, group: 'kanban', delayOnTouchOnly:true,delay:260,touchStartThreshold:5, animation: 150, ghostClass: 'sortable-ghost', filter: '.finish-task, .task-tools, .label-tag, .readonly-task, .flow-blocked, .flow-tree', preventOnFilter: false, onEnd: function (evt) { if (evt.from===evt.to) return; if (evt.item.dataset.canEdit !== '1') { evt.from.insertBefore(evt.item, evt.from.children[evt.oldIndex] || null); return; } fetch(`/api/move_task/${evt.item.getAttribute('data-id')}/${evt.to.getAttribute('data-status')}`, { method: 'POST' }).then(response => { if (!response.ok) return response.json().then(data => { alert(data.error); location.reload(); }); if (evt.from !== evt.to) location.reload(); }); } }); }); }
         // --- 5. УВЕДОМЛЕНИЯ ---
         let noticeLoading=false;
         const seenKey='notices:{{ session.user_id }}';
@@ -732,60 +722,10 @@
             if (searchModal.classList.contains('active')) return searchModal.classList.remove('active');
             if (settingsPanel.classList.contains('active')) return settingsPanel.classList.remove('active');
             if (notifDropdown.classList.contains('active')) return notifDropdown.classList.remove('active');
-            if (pomoPanel.classList.contains('active')) {
-                pomoPanel.classList.remove('active');
-                pomoBtn.setAttribute('aria-expanded','false');
-            }
         });
 
         searchModal.addEventListener('click', (e) => { if (e.target === searchModal) searchModal.classList.remove('active'); });
 
-        // --- 7. ПОМОДОРО ---
-        const pomoBtn = document.getElementById('pomo-btn');
-        const pomoPanel = document.getElementById('pomo-panel');
-        const pomoTimeDisplay = document.getElementById('pomo-time');
-        const pomoStartBtn = document.getElementById('pomo-start');
-        const pomoResetBtn = document.getElementById('pomo-reset');
-        const pomoDial = document.getElementById('pomo-dial');
-        const pomoMode = document.getElementById('pomo-mode');
-        const focusInput = document.getElementById('pomo-focus-minutes');
-        const breakInput = document.getElementById('pomo-break-minutes');
-        let pomoInterval = null; let pomoTimeLeft = Number(focusInput.value) * 60; let pomoIsRunning = false; let pomoIsBreak = false;
-        const pomoDuration = (isBreak = pomoIsBreak) => Number((isBreak ? breakInput : focusInput).value) * 60;
-
-        pomoBtn.addEventListener('click', () => { pomoBtn.setAttribute('aria-expanded', pomoPanel.classList.toggle('active')); });
-        function updatePomoDisplay() {
-            const m = Math.floor(pomoTimeLeft / 60); const s = pomoTimeLeft % 60;
-            pomoTimeDisplay.textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-            const color = pomoIsBreak ? '#10b981' : 'var(--accent)';
-            pomoPanel.style.setProperty('--pomo-color', color);
-            pomoDial.style.setProperty('--pomo-color', color);
-            pomoDial.style.setProperty('--pomo-progress', `${Math.max(0, Math.min(100, pomoTimeLeft / pomoDuration() * 100))}%`);
-            pomoMode.textContent = pomoIsBreak ? 'Перерыв' : 'Фокус';
-        }
-        [focusInput, breakInput].forEach((input) => input.addEventListener('change', () => {
-            const max = input === focusInput ? 180 : 60;
-            input.value = Math.max(1, Math.min(max, Number(input.value) || 1));
-            if (!pomoIsRunning) { pomoTimeLeft = pomoDuration(); updatePomoDisplay(); }
-        }));
-        pomoStartBtn.addEventListener('click', () => {
-            if (pomoIsRunning) { clearInterval(pomoInterval); pomoStartBtn.textContent = 'Продолжить'; pomoIsRunning = false; }
-            else {
-                pomoStartBtn.textContent = 'Пауза'; pomoIsRunning = true;
-                pomoInterval = setInterval(() => {
-                    pomoTimeLeft--; updatePomoDisplay();
-                    if (pomoTimeLeft <= 0) {
-                        clearInterval(pomoInterval); pomoIsRunning = false;
-                        if (!pomoIsBreak) fetch('/me/focus',{method:'POST'});
-                        playSoundAndToast(pomoIsBreak ? 'Перерыв окончен! Пора работать.' : 'Сеанс фокусировки завершён! Пора отдохнуть.', {{ user_settings['sound_volume'] }} / 100);
-                        pomoIsBreak = !pomoIsBreak; pomoTimeLeft = pomoDuration();
-                        pomoStartBtn.textContent = 'Старт'; updatePomoDisplay();
-                    }
-                }, 1000);
-            }
-        });
-        pomoResetBtn.addEventListener('click', () => { clearInterval(pomoInterval); pomoIsRunning = false; pomoIsBreak = false; pomoTimeLeft = pomoDuration(false); pomoStartBtn.textContent = 'Старт'; updatePomoDisplay(); });
-        updatePomoDisplay();
 
         // --- 8. TELEGRAM ---
         function generateTgCode() {
@@ -800,6 +740,6 @@
     <script src="{{ url_for('static', filename='team.js', v='024') }}"></script>
     <script src="{{ url_for('static', filename='dates.js') }}" data-zone="{{ config.APP_TIMEZONE }}"></script>
 <script src="/static/board.js?v=022d"></script>
-<script src="/static/mobile.js?v=024"></script>
+<script src="/static/mobile.js?v=030c"></script>
 </body>
 </html>

@@ -21,17 +21,13 @@ def install(app, api):
         return dict(pref=g.prefs,options=updates,timeline_today=api.app_now().date().isoformat())
 
     @app.post('/me/theme')
-    @app.post('/me/focus')
     def account_event():
         uid=session.get('user_id')
         if not uid:abort(401)
         with closing(db.get_db_connection()) as c:
-            if request.path.endswith('/focus'):
-                c.execute('UPDATE users SET focus_count=focus_count+1 WHERE id=?',(uid,))
-            else:
-                mode=request.form.get('theme')
-                if mode not in ('dark','light'):abort(400)
-                c.execute("UPDATE users SET prefs=json_set(prefs,'$.theme',?) WHERE id=?",(mode,uid))
+            mode=request.form.get('theme')
+            if mode not in ('dark','light'):abort(400)
+            c.execute("UPDATE users SET prefs=json_set(prefs,'$.theme',?) WHERE id=?",(mode,uid))
             c.commit()
         return jsonify(success=True)
 

@@ -30,7 +30,7 @@ def migrate(c):
     c.execute("CREATE INDEX IF NOT EXISTS project_open_tasks ON tasks(project_id,is_deleted,status)")
 
     for table,cols in {
-        'users':{'prefs':"TEXT DEFAULT '{}'",'joined':'TEXT','focus_count':'INTEGER DEFAULT 0'},
+        'users':{'prefs':"TEXT DEFAULT '{}'",'joined':'TEXT'},
         'tasks':{'gantt_start':'TEXT','team_pin':'INTEGER DEFAULT 0','completed':'TEXT'},
         'notifications':{'kind':"TEXT DEFAULT 'reminder'",'target':"TEXT DEFAULT ''",'web':'INTEGER DEFAULT 1',
                          'event_key':'TEXT','amount':'INTEGER DEFAULT 1','pid':'INTEGER'}
