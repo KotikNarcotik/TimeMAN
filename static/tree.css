@@ -1,0 +1,98 @@
+.forest{margin:14px 28px 80px;border-radius:20px;min-width:0;flex:none;overflow:hidden}
+.forest [hidden],.tree-dialog [hidden]{display:none!important}
+.tree-tools,.tree-scale,.tree-meta,.tree-percent,.tree-people{display:flex;align-items:center;gap:7px}
+.tree-tools{padding:10px 14px;flex-wrap:wrap;border-bottom:1px solid var(--border-color)}
+.forest button{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:0;border-radius:10px;padding:7px;background:transparent;color:var(--text-muted);font:inherit;font-size:13px;cursor:pointer}
+.tree-tools button{background:var(--item-bg);min-height:34px;padding:7px 10px}
+.forest button:hover,.forest button[aria-pressed=true]{color:var(--ink-accent);background:var(--tint)}
+.tree-scale{margin-left:auto;font-size:12px}
+.tree-scale button{font-size:17px}
+.tree-window{height:clamp(340px,59dvh,800px);overflow:auto;position:relative;cursor:grab}
+.tree-size{position:relative;overflow:clip}
+.tree-world{position:absolute;top:0;left:0;transform-origin:top left;width:max-content;padding:20px 48px 20px 18px}
+.tree-world ul{margin:0;padding:0;list-style:none}
+.twig{display:flex;align-items:center;position:relative;padding:9px 0}
+.tree-card{position:relative;box-sizing:border-box;width:224px;padding:11px 14px 15px;border:1px solid var(--border-color);border-radius:16px;background:var(--glass-bg);cursor:default;box-shadow:0 6px 16px #08143609;--tone:var(--ink-accent)}
+.tree-card.in_progress{--tone:#da9216}.tree-card.done{--tone:#20ad86}.tree-card.review{--tone:#a477ec}.tree-card.locked{--tone:#e25b6b}
+.tree-meta span{color:var(--tone);font-weight:650;font-size:12px;margin-right:auto}
+.tree-card .node-title{display:block;color:var(--text-color);text-decoration:none;font-size:15px;font-weight:650;overflow-wrap:anywhere;margin:7px 0}
+.tree-card .node-title:hover{color:var(--ink-accent)}
+.tree-meta button{padding:5px;font-size:16px}
+.tree-percent,.tree-people,.tree-reasons{font-size:12px;color:var(--text-muted);margin-top:9px;overflow-wrap:anywhere}
+.tree-percent progress{width:0;flex:1;height:6px;accent-color:var(--tone)}
+.tree-people .team-avatar{width:23px;height:23px}
+.forest [data-child]{position:absolute;bottom:-12px;right:13px;border:1px solid var(--border-color);background:var(--dropdown-bg);color:var(--ink-accent);border-radius:50%}
+.tree-reasons{display:none}.show-links .tree-reasons{display:block}
+.tree-card.drop-here{outline:2px solid var(--ink-accent)}
+.trail>.tree-card{border-color:var(--ink-accent)}
+.needed>.tree-card{box-shadow:0 0 0 2px #e25b6b}
+.tree-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tree-lines>path{fill:none;stroke:var(--ink-accent);stroke-dasharray:4 5;stroke-width:1.6}
+.twig>ul{padding-left:56px;position:relative}
+.twig>ul:before,.twig>ul>.twig:before,.twig>ul>.twig:after{content:'';position:absolute;border-color:var(--text-muted);opacity:.48}
+.twig>ul:before,.twig>ul>.twig:before{width:28px;top:50%;border-top:1px solid}
+.twig>ul:before{left:0}.twig>ul>.twig:before{left:-28px}
+.twig>ul>.twig:after{left:-28px;top:0;bottom:0;border-left:1px solid}
+.twig>ul>.twig:first-child:after{top:50%}.twig>ul>.twig:last-child:after{bottom:50%}
+.twig.folded>ul,.twig.through>.tree-card,.twig.through>ul:before,.twig.through>ul>.twig:before,.twig.through>ul>.twig:after{display:none}
+.twig.through>ul{display:block;padding:0}
+.folded>.tree-card [data-fold] i{transform:rotate(-90deg)}
+.tree-loose h3,.tree-empty{font-size:14px;color:var(--text-muted);padding:10px}
+.tree-loose ul{display:grid;grid-template-columns:repeat(3,max-content);gap:10px 22px}
+.tree-dialog{width:min(390px,94vw);margin:auto;background:var(--dropdown-bg);border-radius:20px;padding:22px;color:var(--text-color)}
+.tree-dialog::backdrop{background:#070a2259;backdrop-filter:blur(4px)}
+.tree-dialog p{overflow-wrap:anywhere;margin:12px 0;color:var(--text-muted)}
+.tree-dialog :is(input,select){width:100%;background:var(--input-bg);color:inherit;border:1px solid var(--border-color);border-radius:10px;padding:12px;margin-bottom:16px}
+@media(max-width:700px){
+ .forest{margin:12px}
+ .tree-tools{gap:4px;padding:8px}.tree-tools button{font-size:11px;padding:6px}
+ .tree-scale{display:none}
+ .tree-window{height:auto;min-height:110px;overflow:visible}
+ .tree-size,.tree-world{width:100%!important;height:auto!important;position:relative}
+ .tree-world{padding:5px 25px 20px 9px}
+ .twig,.tree-loose ul{display:block}
+ .tree-card{width:100%}.tree-meta{flex-wrap:wrap}
+ .twig>ul{padding:7px 0 0 14px}
+ .twig>ul:before{display:none}
+ .twig>ul>.twig:after,.twig>ul>.twig:first-child:after{left:-10px;top:-6px}
+ .twig>ul>.twig:last-child:after{bottom:auto;height:48px}
+ .twig>ul>.twig:before{left:-10px;top:41px;width:10px}
+ .tree-card [data-child]{min-height:34px;min-width:34px}
+}
+
+.tree-meta .btn-icon[data-actions]{font-size:17px;width:28px;height:28px}
+@media(max-width:700px){
+ .twig .twig .twig .twig>ul{padding-left:0}
+ .twig .twig .twig .twig>ul>.twig:before,.twig .twig .twig .twig>ul>.twig:after{display:none}
+}
+
+/* Keep the diagram visible behind both scroll tracks. */
+@media (min-width:701px) and (forced-colors:none){
+ .forest .tree-window{
+  --thumb-start:color-mix(in srgb,#729fff 74%,transparent);
+  --thumb-end:color-mix(in srgb,#916df5 76%,transparent);
+  scrollbar-width:thin;
+  scrollbar-color:var(--thumb-start) transparent;
+ }
+ .forest .tree-window:hover{scrollbar-color:var(--ink-accent) transparent}
+ @supports selector(::-webkit-scrollbar){
+  .forest .tree-window,.forest .tree-window:hover{
+   scrollbar-width:auto;
+   scrollbar-color:auto;
+  }
+  .tree-window::-webkit-scrollbar{width:12px;height:12px;background:transparent}
+  .tree-window::-webkit-scrollbar-track,.tree-window::-webkit-scrollbar-corner{background:transparent}
+  .tree-window::-webkit-scrollbar-button{display:none;width:0;height:0}
+  .tree-window::-webkit-scrollbar-thumb{
+   min-height:32px;min-width:32px;border-radius:20px;
+   border:4px solid transparent;
+   background:linear-gradient(to bottom,var(--thumb-start),var(--thumb-end)) padding-box;
+  }
+  .tree-window::-webkit-scrollbar-thumb:horizontal{
+   background-image:linear-gradient(to right,var(--thumb-start),var(--thumb-end));
+  }
+  .tree-window::-webkit-scrollbar-thumb:hover,.tree-window::-webkit-scrollbar-thumb:active{
+   border-width:3px;--thumb-start:#729fff;--thumb-end:#916df5;
+  }
+ }
+}

@@ -65,6 +65,7 @@
     const saving=new Set();
     $('button',popup).onclick=()=>popup.close();
     popup.onclick=e=>{if(e.target===popup)popup.close()};
+    const scope={project_id:box.dataset.pid,responsible:new URLSearchParams(location.search).get('responsible')||''};
     const calendar=new FullCalendar.Calendar(box,{
         initialView:'dayGridMonth',initialDate:box.dataset.today,locale:'ru',firstDay:1,
         fixedWeekCount:false,height:'auto',dayMaxEvents:2,allDayText:'Весь день',
@@ -111,7 +112,7 @@
                 if(e.extendedProps.status==='done')e.setProp('display',hide?'none':'auto');
             }));
         }}},
-        events:{url:'/api/calendar_tasks',extraParams:{project_id:box.dataset.pid}},
+        events:{url:'/api/calendar_tasks',extraParams:scope},
         eventDataTransform:t=>({...t,display:hide&&t.status==='done'?'none':'auto'}),
         loading(active){
             box.setAttribute('aria-busy',String(active));
@@ -165,5 +166,130 @@
         }
     });
     window.calendar=calendar;
-    calendar.render();
+    const compact=matchMedia('(max-width:760px)');
+    const phone=document.createElement('section');
+    phone.className='pocket-calendar glass-panel';
+    box.before(phone);
+    const day=86400000,stamp=iso=>Date.parse(iso+'T00:00:00Z');
+    const iso=t=>new Date(t).toISOString().slice(0,10);
+    const monday=t=>t-((new Date(t).getUTCDay()+6)%7)*day;
+    const label=(t,opts)=>new Date(t).toLocaleDateString('ru-RU',{...opts,timeZone:'UTC'});
+    const today=stamp(box.dataset.today);
+    let selected=today,weekly=false,finished=false,range='',items=[],calendarRequest;
+    const controls=document.createElement('div');
+    controls.className='pocket-controls';
+    phone.append(controls);
+    function button(container,text,click,hint){
+        const b=document.createElement('button');
+        b.type='button'; b.textContent=text;b.onclick=click;
+        if(hint)b.setAttribute('aria-label',hint);
+        container.append(b);
+        return b;
+    }
+    function step(n){
+        const d=new Date(selected);
+        selected=weekly?selected+n*7*day:Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+n,1);
+        showMonth();
+    }
+    button(controls,'‹',()=>step(-1),'Назад');
+    const heading=document.createElement('strong');
+    controls.append(heading);
+    button(controls,'›',()=>step(1),'Вперёд');
+    const modes=document.createElement('div');
+    modes.className='pocket-modes';phone.append(modes);
+    button(modes,'Сегодня',()=>{selected=today;showMonth()});
+    const toggle=button(modes,'Неделя',()=>{weekly=!weekly;showMonth()});
+    const filter=button(modes,'Скрыть готовые',()=>{finished=!finished;showMonth()});
+    const grid=document.createElement('div'),agenda=document.createElement('div');
+    grid.className='pocket-grid';agenda.className='agenda';agenda.setAttribute('aria-live','polite');
+    phone.append(grid,agenda);
+    async function showMonth(){
+        const d=new Date(selected),year=d.getUTCFullYear(),month=d.getUTCMonth();
+        const first=weekly?monday(selected):monday(Date.UTC(year,month,1));
+        const end=weekly?first+day*7:monday(Date.UTC(year,month+1,0))+7*day;
+        heading.textContent=label(selected,{year:'numeric',month:'long'});
+        toggle.textContent=weekly?'Месяц':'Неделя';
+        filter.textContent=finished?'Показать готовые':'Скрыть готовые';
+        if(range!==iso(first)+iso(end)){
+            calendarRequest?.abort();
+            calendarRequest=new AbortController();
+            const signal=calendarRequest.signal;
+            grid.replaceChildren();agenda.textContent='Загружаем задачи…';
+            try{
+                const params=new URLSearchParams({...scope,start:iso(first),end:iso(end)});
+                const response=await fetch('/api/calendar_tasks?'+params,{signal});
+                if(!response.ok)throw Error();
+                const data=await response.json();
+                if(signal.aborted)return;
+                items=data;
+                range=iso(first)+iso(end);
+            }catch(err){
+                if(!signal.aborted){
+                    agenda.textContent='Не удалось открыть календарь. ';
+                    button(agenda,'Повторить',showMonth);
+                }
+                return;
+            }
+        }
+        grid.replaceChildren();agenda.replaceChildren();
+        const grouped=new Map();
+        for(const t of items){
+            if(finished&&t.status==='done')continue;
+            const key=t.start.slice(0,10);
+            if(!grouped.has(key))grouped.set(key,[]);
+            grouped.get(key).push(t);
+        }
+        for(const name of ['Пн','Вт','Ср','Чт','Пт','Сб','Вс']){
+            const weekday=document.createElement('small');weekday.textContent=name;grid.append(weekday);
+        }
+        for(let t=first;t<end;t+=day){
+            const date=new Date(t),rows=grouped.get(iso(t))||[];
+            const b=button(grid,date.getUTCDate(),()=>{selected=t;showMonth()},
+                label(t,{day:'numeric',month:'long'})+' · задач '+rows.length);
+            b.classList.toggle('outside',!weekly&&date.getUTCMonth()!==month);
+            if(t===today)b.setAttribute('aria-current','date');
+            b.setAttribute('aria-pressed',String(t===selected));
+            const marks=document.createElement('span');
+            for(const color of [...new Set(rows.map(r=>r.backgroundColor))].slice(0,3)){
+                const dot=document.createElement('i');dot.style.backgroundColor=color;marks.append(dot);
+            }
+            b.append(marks);
+        }
+        const title=document.createElement('header');
+        title.textContent=label(selected,{weekday:'short',day:'numeric',month:'long'});
+        agenda.append(title);
+        if(form)button(title,'+ Задача',()=>{
+            form.elements.due_date.value=iso(selected);
+            form.elements.due_time.value='';
+            form.elements.due_date.dispatchEvent(new Event('change',{bubbles:true}));
+            if(matchMedia('(max-width:700px)').matches)document.getElementById('phone-add').click();
+            else form.elements.title.focus();
+        });
+        const rows=grouped.get(iso(selected))||[];
+        if(!rows.length){
+            const empty=document.createElement('p');
+            empty.textContent=finished?'Нет незавершённых задач':'На этот день задач нет';
+            agenda.append(empty);
+        }
+        for(const task of rows.sort((a,b)=>(a.clock||'99').localeCompare(b.clock||'99'))){
+            const a=document.createElement('a'),time=document.createElement('b'),body=document.createElement('span'),meta=document.createElement('small');
+            a.href='/task/'+task.id;
+            a.style.borderLeftColor=task.backgroundColor;
+            time.textContent=task.clock||'—';
+            body.textContent=task.title;
+            meta.textContent=task.project+' · '+(task.overdue?'Просрочено':labels[task.status]);
+            if(task.overdue)meta.className='text-red';
+            body.append(meta);a.append(time,body);agenda.append(a);
+        }
+    }
+    let rendered=false;
+    function calendarLayout(){
+        box.hidden=compact.matches;
+        phone.hidden=!compact.matches;
+        if(compact.matches)showMonth();
+        else if(rendered)calendar.updateSize();
+        else{calendar.render();rendered=true}
+    }
+    compact.addEventListener('change',calendarLayout);
+    calendarLayout();
 })();

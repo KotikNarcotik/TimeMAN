@@ -1,0 +1,54 @@
+{% set manage = project_access.role=='owner' or project_access.can_structure %}
+{% macro node(root) %}
+{% for t,level,end in walk_tasks([root], true) %}
+{% if end %}
+  {% if t.children %}</ul>{% endif %}
+</li>
+{% else %}
+<li class="twig" data-key="{{ t.id }}" data-parent="{{ t.parent or 0 }}" data-needs="{{ t.needs|join(',') }}" data-done="{{ t.status=='done' }}">
+  <article class="tree-card {{ t.status }} {{ 'locked' if t.locked }}" tabindex="0">
+    <div class="tree-meta">
+      {% if t.children %}<button type="button" data-fold aria-expanded="true" aria-label="Свернуть или раскрыть ветку"><i class="ph ph-caret-down"></i></button>{% endif %}
+      <span title="{{ t.reasons|join(', ') }}">{% if t.locked %}<i class="ph ph-lock"></i> Заблокировано{% else %}{{ {'todo':'В планах','in_progress':'В работе','review':'Проверка','done':'Готово'}[t.status] }}{% endif %}</span>
+      {% if t.children %}<button data-zoom-branch title="Только эта ветка" aria-label="Только эта ветка"><i class="ph ph-corners-out"></i></button>{% endif %}
+      {% with task=t, tree_actions=manage %}{% include 'task_actions.html' %}{% endwith %}
+    </div>
+    <a class="node-title" href="/task/{{ t.id }}">{{ t.title }}</a>
+    {% if t.leaf_total %}<div class="tree-percent" title="Готово конечных задач {{ t.leaf_done }} из {{ t.leaf_total }}"><progress value="{{ t.leaf_done }}" max="{{ t.leaf_total }}"></progress>{{ t.percent }}%</div>{% endif %}
+    {% if t.assignees %}<div class="tree-people" title="{{ t.assignees|join(', ') }}">{% for name in t.assignees[:4] %}<span class="team-avatar" data-person="{{ name }}">{{ name[:1]|upper }}</span>{% endfor %}{% if t.assignees|length>4 %}+{{ t.assignees|length-4 }}{% endif %}</div>{% endif %}
+    {% if t.reasons %}<small class="tree-reasons">Сначала · {{ t.reasons|join(', ') }}</small>{% endif %}
+    {% if manage and t.can_edit %}<button data-child title="Добавить дочернюю задачу" aria-label="Добавить дочернюю задачу"><i class="ph ph-plus"></i></button>{% endif %}
+  </article>
+  {% if t.children %}<ul>{% endif %}
+{% endif %}
+{% endfor %}
+{% endmacro %}
+<section class="forest glass-panel" data-pref="board-{{ session.user_id }}-{{ project_access.id }}">
+  <div class="tree-tools">
+    <button data-all><i class="ph ph-frame-corners"></i> Показать всё</button>
+    <button data-finished aria-pressed="false">Скрыть готовые</button>
+    {% if project_access.dependencies %}<button data-lines aria-pressed="false">Зависимости</button>{% endif %}
+    <div class="tree-scale"><button data-zoom="-1" aria-label="Отдалить">−</button><output>100%</output><button data-zoom="1" aria-label="Приблизить">+</button></div>
+  </div>
+  <div class="tree-window" tabindex="0" aria-label="Дерево задач">
+    <div class="tree-size"><div class="tree-world">
+      <ul class="roots">{% for t in all_tasks if not t.nested and (t.children or t.linked or t.parent or t.leaf_total) %}{{ node(t) }}{% endfor %}</ul>
+      <section class="tree-loose"><h3>Отдельные задачи</h3><ul>{% for t in all_tasks if not t.nested and not (t.children or t.linked or t.parent or t.leaf_total) %}{{ node(t) }}{% endfor %}</ul></section>
+      <svg class="tree-lines" aria-hidden="true"><defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="var(--ink-accent)"/></marker></defs></svg>
+    </div></div>
+    <p class="tree-empty" hidden>Нет видимых задач. Проверь фильтры или создай задачу.</p>
+  </div>
+</section>
+{% if manage %}
+<dialog class="tree-dialog glass-panel">
+<form method="post">
+  <h3></h3><p></p>
+  <input type="hidden" name="tree" value="1"><input type="hidden" name="action">
+  <input type="hidden" name="target"><input type="hidden" name="old">
+  <input name="title" placeholder="Название дочерней задачи" aria-label="Название" required maxlength="200">
+  <select name="destination" aria-label="Новая основная задача"><option value="">Отделить от ветки</option>
+  {% for t in all_tasks %}<option value="{{ t.id }}">{{ t.title }}</option>{% endfor %}</select>
+  <div class="flow-line"><button type="button" class="btn-secondary">Отмена</button><button type="submit" class="btn-primary">Подтвердить</button></div>
+</form>
+</dialog>
+{% endif %}

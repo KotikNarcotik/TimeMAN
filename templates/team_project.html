@@ -12,6 +12,8 @@
     <script id="tm-config" type="application/json">{{ dict(prefs=pref,colors=options.COLORS,uid=session.get('user_id'),defaults=options.DEFAULTS)|tojson }}</script>
     <script src="/static/workspace.js?v=022d"></script>
     <link rel="stylesheet" href="/static/mobile.css?v=030">
+<link rel="stylesheet" href="/static/release.css?v=031">
+<script defer src="/static/release.js?v=031"></script>
 </head>
 <body class="app-body team-page-body">
     <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
@@ -28,13 +30,16 @@
             <a href="#project"><i class="ph ph-sliders-horizontal"></i>Проект</a>
             <a href="#members"><i class="ph ph-users-three"></i>Участники и роли</a>
             <a href="#team-labels"><i class="ph ph-tag"></i>Теги</a>
+            <a href="#stats"><i class="ph ph-chart-bar"></i>Статистика</a>
         </nav>
+        {% include 'workload.html' %}
         <div id="project" data-pane>
             {% if is_owner %}
             <article class="glass-panel team-panel">
-                <div class="team-section-heading"><span class="team-section-icon"><i class="ph ph-pencil-simple"></i></span><div><h2>Название и цвет</h2><p>Обновится у всех участников.</p></div></div>
+                <div class="team-section-heading"><span class="team-section-icon"><i class="ph ph-pencil-simple"></i></span><div><h2>О проекте</h2><p>Обновится у всех участников.</p></div></div>
                 <form method="POST" action="/team/{{ project['id'] }}/rename" class="team-form-row">
                     <input name="project_name" type="text" maxlength="80" value="{{ project['name'] }}" required>
+                    <textarea class="project-summary" rows="3" name="summary" maxlength="1000" placeholder="Цели проекта и важная информация" aria-label="Описание проекта">{{ project.summary }}</textarea>
                     <div class="team-color-swatches">
                         {% for color in palette %}
                         <label class="team-color-choice" style="--swatch:{{ color }}"><input type="radio" name="project_color" value="{{ color }}" aria-label="{{ color }}" {% if project.color == color %}checked{% endif %}><span></span></label>
@@ -44,7 +49,7 @@
                 </form>
             </article>
             {% else %}
-            <article class="glass-panel team-panel">Твоя роль в проекте — <strong>{{ project.role_name }}</strong></article>
+            <article class="glass-panel team-panel">{% if project.summary %}<p class="project-about">{{ project.summary }}</p>{% endif %}Твоя роль в проекте — <strong>{{ project.role_name }}</strong></article>
             {% endif %}
             <a class="team-label-settings-link" href="/?project_id={{ project.id }}#chat-{{ project.id }}"><i class="ph ph-chat-circle-dots"></i> Открыть чат проекта</a>
         {% if is_owner %}{% include 'options.html' %}{% endif %}
@@ -87,6 +92,18 @@
                     <input name="username" type="text" placeholder="Например, alex" required>
                     <button class="btn-primary" type="submit">Отправить</button>
                 </form>
+                <details class="join-link">
+                    <summary><i class="ph ph-link"></i> Пригласить по ссылке</summary>
+                    <p>Одна ссылка для всей команды действует 7 дней. Новые участники получают роль наблюдателя.</p>
+                    {% if project.join_code and project.join_until>now %}
+                    <div class="flow-line"><input readonly aria-label="Ссылка на проект" value="{{ url_for('join_team',code=project.join_code,_external=True) }}" onclick="this.select()">
+                    <button class="btn-secondary" data-copy-link>Скопировать</button></div>
+                    {% endif %}
+                    <form method="post" action="/team/{{ project.id }}/link" class="flow-line">
+                    <button class="btn-secondary" name="action" value="create">{{ 'Заменить ссылку' if project.join_code and project.join_until>now else 'Создать ссылку' }}</button>
+                    {% if project.join_code and project.join_until>now %}<button class="btn-secondary text-red" name="action" value="revoke">Отозвать</button>{% endif %}
+                    </form>
+                </details>
             </article>
             {% endif %}
         <section class="glass-panel team-panel">
@@ -95,7 +112,7 @@
                 {% for member in members %}
                 <article class="team-member-card">
                     <div class="team-member-info">
-                        <span class="team-avatar {% if member['role'] == 'owner' %}creator-avatar{% else %}assignee-avatar{% endif %}">{{ member['username'][:1]|upper }}</span>
+                        <span data-person="{{ member.username }}" class="team-avatar {% if member['role'] == 'owner' %}creator-avatar{% else %}assignee-avatar{% endif %}">{{ member['username'][:1]|upper }}</span>
                         <div><strong>{{ member['username'] }}</strong><div class="team-role-caption">{{ member['role_name'] }}</div></div>
                     </div>
                     {% if member['role'] == 'owner' %}<span class="team-owner-pill"><i class="ph ph-crown"></i> Владелец</span>
@@ -186,6 +203,6 @@
             </div>
         </section>
     </main>
-    <script src="{{ url_for('static', filename='team.js', v='022') }}"></script>
+    <script src="{{ url_for('static', filename='team.js', v='031') }}"></script>
 </body>
 </html>

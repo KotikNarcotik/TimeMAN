@@ -18,7 +18,9 @@ PRESETS = {'Наблюдатель': [], 'Исполнитель':['can_create_t
 def migrate(conn):
     flag = 'INTEGER NOT NULL DEFAULT 0'
     fields = {
-        'projects': {'branches':flag, 'dependencies':flag, 'chat_mode':"TEXT NOT NULL DEFAULT 'all'",
+        'project_messages': {'reply_to':'INTEGER','pinned':flag},
+        'projects': {'summary':"TEXT NOT NULL DEFAULT ''", 'join_code':'TEXT','join_until':flag,'join_author':'INTEGER',
+                     'branches':flag, 'dependencies':flag, 'chat_mode':"TEXT NOT NULL DEFAULT 'all'",
                      'allow_mentions':'INTEGER DEFAULT 1', 'own_delete':'INTEGER DEFAULT 1', 'slow':flag},
         'project_roles': {'can_structure':flag},
         'project_members': {'can_structure':flag, 'last_post':flag},
@@ -85,13 +87,29 @@ class Graph:
         return self.nodes.get(i,{}).get('status') == 'todo' and bool(self.pending(i))
 
     def descendants(self, i):
-        for child in self.children.get(i,()):
+        stack = list(reversed(self.children.get(i, ())))
+        while stack:
+            child = stack.pop()
             yield child
-            yield from self.descendants(child)
+            stack.extend(reversed(self.children.get(child, ())))
+
+    def leaf_counts(self, i):
+        if not hasattr(self, '_counts'):
+            self._counts = {}
+            order = TopologicalSorter({k:self.children.get(k, ()) for k in self.nodes})
+            for k in order.static_order():
+                children = self.children.get(k)
+                if not children:
+                    self._counts[k] = (int(self.nodes[k]['status']=='done'), 1)
+                else:
+                    self._counts[k] = tuple(map(sum, zip(*(self._counts[j] for j in children))))
+        return self._counts[i]
 
     def info(self, i):
         children = self.children.get(i,[])
-        return dict(locked=self.locked(i), reasons=[self.nodes[j]['title'] for j in self.pending(i)],
+        done,total = self.leaf_counts(i) if children else (0,0)
+        return dict(leaf_done=done,leaf_total=total,percent=round(100*done/total) if total else 0,
+                    locked=self.locked(i), reasons=[self.nodes[j]['title'] for j in self.pending(i)],
                     branch_total=len(children), branch_done=sum(self.nodes[j]['status']=='done' for j in children),
                     parent=self.parent.get(i))
 
@@ -104,18 +122,14 @@ class Graph:
             node = after.nodes[i]
             if after.children[i]:
                 complete = not node['unchecked'] and all(after.nodes[c]['status']=='done' for c in after.children[i])
-                status = node['status']
-                if complete and not after.locked(i):
-                    status = 'done'
-                elif not complete and status == 'done':
-                    status = 'todo'
-                if status != node['status']:
-                    conn.execute('UPDATE tasks SET status=?,completed=? WHERE id=?',(status,now[:10] if status=='done' else None,i))
-                    node['status'] = status
-                    if status=='done':
-                        conn.execute('UPDATE sessions SET ended_at=? WHERE task_id=? AND ended_at IS NULL',(now,i))
-                        for uid in updates.recipients(conn,i):
-                            updates.notify(conn,uid,'branch','Ветка завершена · '+node['title'],now,self.pid,i,automatic=True)
+                # A finished branch can reopen, but only a user can mark it done.
+                if not complete and node['status']=='done':
+                    conn.execute("UPDATE tasks SET status='todo',completed=NULL WHERE id=?",(i,))
+                    node['status']='todo'
+                elif node['status']=='done' and self.nodes.get(i,{}).get('status') not in (None,'done'):
+                    conn.execute('UPDATE sessions SET ended_at=? WHERE task_id=? AND ended_at IS NULL',(now,i))
+                    for uid in updates.recipients(conn,i):
+                        updates.notify(conn,uid,'branch','Ветка завершена · '+node['title'],now,self.pid,i,automatic=True)
             if self.locked(i) and not after.pending(i) and node['status']!='done':
                 for uid in updates.recipients(conn,i):
                     updates.notify(conn,uid,'unlock','Задача разблокирована · '+node['title'],now,self.pid,i,automatic=True)
@@ -133,7 +147,7 @@ class Graph:
         for i,node in self.nodes.items():
             if i in excluded: continue
             if action=='attach':
-                if node['parent_id'] or (self.children[i] and (me in self.parent or any(self.children[j] for j in self.children[i]))): continue
+                if node['parent_id']: continue
             elif i in self.needs[me] or (self.nodes[me]['status']!='todo' and node['status']!='done'): continue
             yield node
 
@@ -145,8 +159,6 @@ def validate(conn, pid):
     for i,p in parents.items():
         if p is not None:
             graph.add(p,i)
-            if parents.get(parents.get(p)) is not None:
-                raise ValueError('В ветке может быть не более трёх уровней')
     for a,b in conn.execute('SELECT task_id,required_id FROM task_edges JOIN tasks ON id=task_id WHERE project_id=?',(pid,)):
         graph.add(a,b)
     try:
@@ -154,3 +166,15 @@ def validate(conn, pid):
     except CycleError:
         raise ValueError('Эта связь создаст замкнутый круг')
 
+
+
+def walk_tasks(roots, closing=False):
+    # A closing event ends a nested list item without a recursive template call.
+    stack = [(task, 0, False) for task in reversed(list(roots))]
+    while stack:
+        task, depth, end = stack.pop()
+        yield task, depth, end
+        if not end:
+            if closing:
+                stack.append((task, depth, True))
+            stack.extend((child, depth+1, False) for child in reversed(task.get('children', ())))

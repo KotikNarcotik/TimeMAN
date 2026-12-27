@@ -1,0 +1,18 @@
+<button class="btn-icon" data-actions="{{ task.id }}" title="Действия" aria-label="Действия задачи"><i class="ph ph-dots-three"></i></button>
+        <template><div class="quick-menu">
+        {% if task.can_edit and not task.locked %}<div class="phone-status handheld"><small>Статус задачи</small>
+        {% for k,t in [('todo','В планах'),('in_progress','В работе'),('review','На проверке'),('done','Готово')] %}
+        <button type="button" data-move="{{ task.id }}" data-stage="{{ k }}" {{ 'disabled' if task.status==k }}>{{ t }}</button>{% endfor %}
+        </div>{% endif %}
+        <a href="/task/{{ task.id }}">{{ 'Редактировать' if task.can_edit else 'Открыть' }}</a>
+        {% if task.status!='done' %}<button data-pin="{{ task.id }}">{{ 'Открепить' if task.pinned else 'Закрепить' }} для себя</button>
+        {% if task.can_edit and task.project_type=='team' %}<button data-pin="{{ task.id }}" data-team="1">{{ 'Открепить' if task.team_pin else 'Закрепить' }} для команды</button>{% endif %}{% endif %}
+        {% if task.can_edit %}<a data-id="{{ task.id }}" data-quick="date" href="/task/{{ task.id }}#deadline-field">Изменить дедлайн</a>{% endif %}
+        {% if task.can_assign %}<a data-id="{{ task.id }}" data-quick="people" href="/task/{{ task.id }}#assign-form">Назначить ответственного</a>{% endif %}
+        {% if task.can_edit and task.can_manage %}<a data-id="{{ task.id }}" data-quick="move" href="/task/{{ task.id }}#project-field">Переместить в проект</a>{% endif %}
+        {% if tree_actions|default(false) %}
+        {% if task.can_edit %}<button type="button" data-tree-create="{{ task.id }}">Добавить дочернюю задачу</button>{% endif %}
+        {% if task.parent or all_tasks|length>1 %}<button type="button" data-tree-move="{{ task.id }}">Перенести в другую ветку</button>{% endif %}
+        {% endif %}
+        {% if task.can_manage %}<a href="/delete/{{ task.id }}" data-ask="Переместить задачу в корзину?">Удалить</a>{% endif %}
+        </div></template>

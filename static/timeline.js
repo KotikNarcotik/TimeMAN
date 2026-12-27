@@ -6,7 +6,9 @@
  const iso=n=>new Date(n*day).toISOString().slice(0,10);
  const format=(n,month='short')=>new Date(n*day).toLocaleDateString('ru-RU',{timeZone:'UTC',day:'numeric',month,year:'numeric'});
  const today=num(panel.dataset.today);
- const unit=36,collapsed=new Set();
+ const compact=matchMedia('(max-width:760px)');
+ const unit=compact.matches?30:36,collapsed=new Set();
+ panel.style.setProperty('--tick',unit+'px');
  const byId=new Map();
  const observer=new ResizeObserver(()=>box.onscroll?.());
  observer.observe(box);
@@ -54,7 +56,7 @@
         const row=el(sheet,'tl-row');
         rows.set(t.id,rows.size);
         const label=el(row,'tl-name'),track=el(row,'tl-track');
-        label.style.paddingLeft=(12+Math.min(t.level,4)*14)+'px';
+        label.style.paddingLeft=(compact.matches?5+t.level*5:12+Math.min(t.level,4)*14)+'px';
         if(t.level)el(label,'ph ph-arrow-elbow-down-right',null,'i');
         if(t.total&&parents.has(t.id)){
             const fold=el(label,collapsed.has(t.id)?'ph ph-caret-right':'ph ph-caret-down',null,'button');
@@ -64,15 +66,16 @@
         }
         const link=el(label,'',t.name,'a');link.href='/task/'+t.id;link.title=t.name;
         const sub=[];
-        if(t.parent)sub.push('Ветка «'+t.parentName+'»');
-        if(t.total)sub.push('Готово '+t.done+' из '+t.total);
+        if(t.parent&&!compact.matches)sub.push('Ветка «'+t.parentName+'»');
+        if(t.total)sub.push(t.progress+'%');
+        if(compact.matches)sub.push(new Date(num(t.end)*day).toLocaleDateString('ru-RU',{timeZone:'UTC',day:'numeric',month:'short'}));
         if(t.locked)sub.push('Заблокирована');
         if(sub.length)el(link,'',sub.join(' · '),'small');
         if(t.dependencies.length)label.title='Зависит от задач · '+t.dependencies.map(id=>byId.get(id)?.name).join(', ');
         const jump=el(label,'tl-jump',new Date(num(t.end)*day).toLocaleDateString('ru-RU',{timeZone:'UTC',day:'numeric',month:'short'}),'button');
         jump.title='Показать дедлайн · '+format(num(t.end));
         jump.onclick=()=>box.scrollLeft=(num(t.end)-first-2)*unit;
-        const bar=el(track,'tl-bar'+(t.locked?' locked':t.progress===100?' done':t.total?' root':t.parent?' child':''),null,'button');
+        const bar=el(track,'tl-bar'+(t.locked?' locked':t.finished?' done':t.total?' root':t.parent?' child':''),null,'button');
         bar.disabled=!t.editable;
         bar.style.setProperty('--progress',t.progress+'%');
         el(bar,'tl-start',null,'i');el(bar,'',t.progress+'%','span');el(bar,'tl-end',null,'i');
@@ -131,10 +134,10 @@
         path.setAttribute('d','M'+x1+' '+y1+' h8 V'+mid+' H'+(x2-8)+' V'+y2+' H'+x2+' l-5 -4 m5 4 l-5 4');
         svg.append(path);
     }
-    box.scrollLeft=center?(today-first-3)*unit:x;box.scrollTop=y;fillDates();
+    box.scrollLeft=center?(today-first-(compact.matches?1:3))*unit:x;box.scrollTop=y;fillDates();
  }
  async function load(){
-    const r=await fetch('/api/gantt_tasks?project_id='+panel.dataset.project);
+    const r=await fetch('/api/gantt_tasks?'+new URLSearchParams({project_id:panel.dataset.project,responsible:new URLSearchParams(location.search).get('responsible')||''}));
     tasks=await r.json();
     tasks.forEach(t=>byId.set(t.id,t));
     if(!tasks.length){status.textContent='Укажи дедлайн в задаче, и она появится здесь.';return}
@@ -142,7 +145,16 @@
     last=Math.max(today,...tasks.map(t=>num(t.end)))+42;
     
     message(tasks.some(t=>t.editable)?'':'Только просмотр');
-    panel.querySelector('[data-now]').onclick=()=>box.scrollLeft=(today-first-3)*unit;
+    const now=panel.querySelector('[data-now]');
+    now.onclick=()=>box.scrollLeft=(today-first-(compact.matches?1:3))*unit;
+    for(const n of [-1,1]){
+        const b=document.createElement('button');
+        b.className='btn-secondary tl-week';
+        b.textContent=n<0?'‹ Неделя':'Неделя ›';
+        b.setAttribute('aria-label',n<0?'Предыдущая неделя':'Следующая неделя');
+        b.onclick=()=>box.scrollBy({left:n*7*unit});
+        if(n<0)now.before(b);else now.after(b);
+    }
     draw(true);
  }
  load().catch(()=>status.textContent='Не удалось загрузить диаграмму. Обнови страницу.');

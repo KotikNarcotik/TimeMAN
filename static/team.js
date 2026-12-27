@@ -118,7 +118,7 @@
     const tabs = document.querySelector('.settings-tabs');
     if (tabs) {
         function updateTabs() {
-            const id = ['#members','#team-labels'].includes(location.hash) ? location.hash : '#project';
+            const id = ['#members','#team-labels','#stats'].includes(location.hash) ? location.hash : '#project';
             for (const link of tabs.children) link.setAttribute('aria-current', link.hash === id ? 'page' : 'false');
             document.querySelectorAll('[data-pane]').forEach(pane => pane.hidden = '#' + pane.id !== id);
             window.scrollTo(0,0);
@@ -281,6 +281,60 @@
     let current = '', before = null, version = 0, pending = false;
     const menu = document.getElementById('mention-menu');
     const editor = composer.elements.body;
+    const pins = document.getElementById('chat-pins');
+    const preview = document.getElementById('reply-preview');
+    const replyTo = composer.elements.reply_to;
+    let lastPage='';
+    function resetQuote(){
+        replyTo.value='';
+        preview.hidden=true;
+        preview.textContent='';
+    }
+    preview.onclick=resetQuote;
+    function showPins(page){
+        pins.hidden=!page.pins.length;
+        pins.querySelector('summary').textContent='Закреплённые · '+page.pins.length;
+        const list=pins.querySelector('div');
+        list.replaceChildren();
+        for(const pin of page.pins){
+            const entry=document.createElement('p');
+            entry.textContent=pin.username+' · '+pin.body;
+            if(page.owner){
+                const b=document.createElement('button');
+                b.type='button';
+                b.dataset.pinMessage=pin.id;
+                b.textContent='Открепить';
+                entry.append(b);
+            }
+            list.append(entry);
+        }
+    }
+    thread.addEventListener('click',async e=>{
+        const reply=e.target.closest('[data-reply]');
+        if(reply && !composer.hidden){
+            const message=reply.closest('article');
+            replyTo.value=reply.dataset.reply;
+            preview.textContent='↩ '+message.querySelector('strong').textContent+' · '+message.querySelector('p').textContent.slice(0,75)+'   ×';
+            preview.hidden=false;
+            editor.focus();
+        }
+        const pin=e.target.closest('[data-pin-message]');
+        if(!pin)return;
+        const id=current;
+        pin.disabled=true;
+        try{
+            const r=await fetch('/team/'+id+'/messages/'+pin.dataset.pinMessage+'/pin',{method:'POST'});
+            if(!r.ok)throw Error();
+            if(current===id){
+                version++;
+                pending=false;
+                lastPage='';
+                loadMessages();
+            }
+        }catch{
+            if(id===current)status.textContent='Не удалось изменить закрепление';
+        }finally{pin.disabled=false}
+    });
     let people = [], countdown;
     function suggest() {
         menu.replaceChildren();
@@ -347,7 +401,8 @@
             if (version !== token || !inboxOverlay.classList.contains('is-open')) return;
             people = page.people;
             updateMute(page.muted, page.can_post);
-            if (!older && page.ids.length && feed.lastElementChild?.dataset.message === String(page.ids[0])
+            if(!older)showPins(page);
+            if (!older && lastPage===page.html && page.ids.length && feed.lastElementChild?.dataset.message === String(page.ids[0])
                 && page.ids.every(id => feed.querySelector('[data-message="' + id + '"]'))) {
                 renderInbox();
                 return;
@@ -358,6 +413,7 @@
                 feed.insertAdjacentHTML('afterbegin', page.html);
                 feed.scrollTop += feed.scrollHeight - height;
             } else {
+                lastPage=page.html;
                 feed.innerHTML = page.html || '<div class="team-empty">Сообщений пока нет</div>';
                 feed.scrollTop = feed.scrollHeight;
             }
@@ -375,6 +431,7 @@
     function selectChat(id) {
         if (current) drafts.set(current, composer.elements.body.value);
         current = id;
+        lastPage='';pins.hidden=true;pins.open=false;resetQuote();
         clearInterval(countdown);
         menu.hidden = true;
         people = [];
@@ -414,7 +471,7 @@
             if (reply.muted && id === current) return updateMute(reply.muted, true);
             if (!result.ok || !reply.success) throw new Error();
             if (current !== id) { if (sending) drafts.delete(id); return; }
-            if (sending && composer.elements.body.value === body.get('body')) composer.reset();
+            if (sending && composer.elements.body.value === body.get('body')) {composer.reset();resetQuote()}
             version++;
             pending = false;
             loadMessages();

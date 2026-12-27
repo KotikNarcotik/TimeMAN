@@ -133,7 +133,7 @@
   background:var(--dropdown-bg)!important;
   box-shadow:0 4px 16px #060a2014!important
  }
- .top-bar.glass-panel::before,.top-bar.glass-panel::after,#drawer-open.handheld,#add-slot,.bottom-right-widget #clock,.task-clock-dock{display:none!important}
+ .top-bar.glass-panel::before,.top-bar.glass-panel::after,#add-slot,.bottom-right-widget #clock,.task-clock-dock{display:none!important}
  .app-body:has(>#sidebar) .toast-container{bottom:calc(88px + env(safe-area-inset-bottom));left:12px;max-width:calc(100vw - 24px)}
  .top-bar .bottom-right-widget{position:static;gap:8px!important;align-items:center}
  .top-bar .bell-btn-widget,.top-bar #phone-search{width:39px;height:39px;box-shadow:none}
@@ -180,7 +180,8 @@
 .top-bar .page-title{min-width:0}
 .timeline header{justify-content:flex-end}
 @media(max-width:700px){
- .main-content .top-bar{column-gap:4px}
+ .main-content .top-bar{column-gap:4px;padding-inline:8px}
+ .top-bar #drawer-open.handheld{padding:0;font-size:22px;color:var(--text-color);background:none;border:0;box-shadow:none}
  .top-bar #theme-toggle{position:static;flex:none;width:39px;height:39px;padding:0;display:grid;place-items:center}
  .top-bar .bottom-right-widget{gap:4px!important}
  .top-bar .page-title{font-size:clamp(16px,4.7vw,19px);white-space:normal;line-height:1.2}
@@ -201,4 +202,22 @@
  }
  .phone-nav .phone-views div a:not([hidden]){flex-direction:row;justify-content:flex-start;gap:12px;padding:0 12px;font-size:14px;color:var(--text-color)}
  .phone-nav .phone-views div a[aria-current]{color:var(--ink-accent);border-radius:12px}
+}
+
+@media(max-width:960px){
+ .task-layout:has(.task-extras) .task-properties{grid-area:auto/1}
+ .task-layout:has(.task-extras){grid-template-rows:auto}
+ .task-extras .link-columns{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+ .task-extras .link-group,.task-extras .link-picker{min-width:0}
+ .task-extras .linked-row a{min-width:0;overflow-wrap:anywhere}
+}
+@media(max-width:700px){
+ .task-layout .task-extras{padding:0}
+ .task-layout .linked-row .btn-icon,.task-layout .flow-line button{min-height:38px;min-width:36px}
+ .task-layout .flow-line input:not([type=hidden]){font-size:16px;min-height:40px}
+ .task-layout .link-picker{flex:1 1 175px}
+ .task-layout .team-task-meta-row{flex-wrap:wrap}
+ .task-layout .task-paper .ql-toolbar{display:flex;flex-wrap:wrap;row-gap:6px}
+ .prefs-body nav{scroll-snap-type:x proximity}
+ .prefs-body nav button{scroll-snap-align:start}
 }

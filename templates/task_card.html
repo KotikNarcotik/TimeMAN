@@ -8,32 +8,19 @@
         {% if task.comments %}<a href="/task/{{ task.id }}#discussion" title="Комментарии"><i class="ph ph-chat-circle"></i>{{ task.comments }}</a>{% endif %}
         {% if task.team_pin %}<i class="ph ph-users-three" title="Закреплено для команды"></i>{% endif %}
         {% if task.status!='done' %}<button class="btn-icon pin-btn {{ 'is-pinned' if task.pinned or task.team_pin }}" data-pin="{{ task.id }}" title="{{ 'Открепить для себя' if task.pinned else 'Закрепить для себя' }}"><i class="ph ph-push-pin"></i></button>{% endif %}
-        <button class="btn-icon" data-actions="{{ task.id }}" title="Действия"><i class="ph ph-dots-three"></i></button>
-        <template><div class="quick-menu">
-        {% if task.can_edit and not task.locked %}<div class="phone-status handheld"><small>Статус задачи</small>
-        {% for k,t in [('todo','В планах'),('in_progress','В работе'),('review','На проверке'),('done','Готово')] %}
-        <button type="button" data-move="{{ task.id }}" data-stage="{{ k }}" {{ 'disabled' if task.status==k }}>{{ t }}</button>{% endfor %}
-        </div>{% endif %}
-        <a href="/task/{{ task.id }}">{{ 'Редактировать' if task.can_edit else 'Открыть' }}</a>
-        {% if task.status!='done' %}<button data-pin="{{ task.id }}">{{ 'Открепить' if task.pinned else 'Закрепить' }} для себя</button>
-        {% if task.can_edit and task.project_type=='team' %}<button data-pin="{{ task.id }}" data-team="1">{{ 'Открепить' if task.team_pin else 'Закрепить' }} для команды</button>{% endif %}{% endif %}
-        {% if task.can_edit %}<a data-id="{{ task.id }}" data-quick="date" href="/task/{{ task.id }}#deadline-field">Изменить дедлайн</a>{% endif %}
-        {% if task.can_assign %}<a data-id="{{ task.id }}" data-quick="people" href="/task/{{ task.id }}#assign-form">Назначить ответственного</a>{% endif %}
-        {% if task.can_edit and task.can_manage %}<a data-id="{{ task.id }}" data-quick="move" href="/task/{{ task.id }}#project-field">Переместить</a>{% endif %}
-        {% if task.can_manage %}<a href="/delete/{{ task.id }}" data-ask="Переместить задачу в корзину?">Удалить</a>{% endif %}
-        </div></template></div>
+        {% include 'task_actions.html' %}</div>
     </div>
 
     {% if task.parent %}<a class="flow-parent" href="/task/{{ task.parent }}"><i class="ph ph-tree-structure"></i>Ветка · {{ task.parent_title }}</a>{% endif %}
     {% if task.locked %}<a class="flow-lock" href="/task/{{ task.id }}#links" title="{{ task.reasons|join(', ') }}"><i class="ph ph-lock"></i> Сначала · {{ task.reasons|join(', ')|truncate(52) }}</a>{% endif %}
-    {% if task.children %}
+    {% if task.children and not task.nested %}
     <details class="flow-tree" data-branch="{{ task.id }}" open>
         <summary><i class="ph ph-tree-structure"></i>Дочерние задачи
-            <progress value="{{ task.branch_done }}" max="{{ task.branch_total }}"></progress>
-            <b>{{ task.branch_done }}/{{ task.branch_total }}</b><i class="ph ph-caret-down"></i>
+            <progress value="{{ task.leaf_done }}" max="{{ task.leaf_total }}"></progress>
+            <b>{{ task.percent }}%</b><i class="ph ph-caret-down"></i>
         </summary>
-        {% for child in task.children recursive %}
-        <div class="flow-node {% if child.locked %}flow-blocked{% endif %} {% if child.status=='done' %}flow-finished{% endif %}">
+        {% for child, level, end in walk_tasks(task.children) %}
+        <div style="margin-left:{{ 7+12*([level,5]|min) }}px" class="flow-node {% if child.locked %}flow-blocked{% endif %} {% if child.status=='done' %}flow-finished{% endif %}">
             <div class="branch-row">
                 {% if child.can_edit and not child.locked %}
                 <button type="button" class="btn-icon" data-complete="{{ child.id }}" data-status="{{ 'todo' if child.status=='done' else 'done' }}" title="{{ 'Вернуть в планы' if child.status=='done' else 'Завершить' }}"><i class="ph {{ 'ph-check-circle' if child.status=='done' else 'ph-circle' }}"></i></button>
@@ -42,7 +29,7 @@
             </div>
             {% if child.locked %}<small>Сначала · {{ child.reasons|join(', ') }}</small>
             {% elif child.status in ('in_progress','review') %}<small>{{ 'В работе' if child.status=='in_progress' else 'На проверке' }}</small>{% endif %}
-            {% if child.children %}{{ loop(child.children) }}{% endif %}
+
         </div>
         {% endfor %}
     </details>
@@ -55,7 +42,7 @@
         </span>
         {% for name in task.assignees %}
         <span class="team-person-chip" title="Ответственный · {{ name }}">
-            <span class="team-avatar assignee-avatar">{{ name[:1]|upper }}</span><span>{{ name }}</span>
+            <span class="team-avatar assignee-avatar" data-person="{{ name }}">{{ name[:1]|upper }}</span><span>{{ name }}</span>
         </span>
         {% else %}<span class="team-unassigned">Без ответственного</span>{% endfor %}
     </div>

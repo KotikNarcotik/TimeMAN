@@ -4,7 +4,9 @@
     const sidebar=$('#sidebar'), open=$('#drawer-open'), close=$('#sidebar-toggle');
     const small=matchMedia('(max-width:960px)');
     const main=$('.main-content'), dock=$('.bottom-right-widget');
+    let opener=open;
     function drawer(value,focus=false){
+        if(value)opener=document.activeElement===$('#phone-menu')?$('#phone-menu'):open;
         root.classList.toggle('drawer-visible',value);
         sidebar.inert=small.matches&&!value;
         main.inert=dock.inert=$('.phone-nav').inert=value;
@@ -13,7 +15,7 @@
         if(small.matches){
             close.title='Закрыть меню';
             close.setAttribute('aria-expanded',String(value));
-            if(focus)(value?close:matchMedia('(max-width:700px)').matches?$('#phone-menu'):open).focus({preventScroll:true});
+            if(focus)(value?close:opener).focus({preventScroll:true});
         }
     }
     function layout(){
@@ -62,7 +64,7 @@
         $('#search-modal').classList.add('active');
         $('#global-search-input').focus();
     };
-    document.querySelectorAll('.view-btn').forEach((a,i)=>a.setAttribute('aria-label',['Доска','Список','Календарь','Диаграмма Ганта'][i]));
+    document.querySelectorAll('.view-btn').forEach((a,i)=>a.setAttribute('aria-label',['Доска','Список','Календарь','Диаграмма Ганта','Дерево задач'][i]));
     const views=$('.phone-views');
     document.addEventListener('click',e=>{
         if(!views.contains(e.target)||e.target.closest('a'))views.open=false;
@@ -91,6 +93,32 @@
         narrow.addEventListener('change',()=>{if(!narrow.matches)compose.close()});
     }else add.hidden=true;
     const board=$('.kanban-board');
+    // Resolve each gesture once so opening the drawer never changes columns.
+    let swipe=null;
+    main.addEventListener('touchstart',e=>{
+        swipe=null;
+        if(!narrow.matches||e.touches.length!==1||
+           e.target.closest('input,textarea,select,[contenteditable],.notif-dropdown,.tl-bar'))return;
+        const {clientX:x,clientY:y}=e.touches[0];
+        swipe={x,y,onBoard:board?.contains(e.target)};
+    },{passive:true});
+    main.addEventListener('touchcancel',()=>{swipe=null},{passive:true});
+    main.addEventListener('touchend',e=>{
+        const start=swipe;
+        swipe=null;
+        if(!start||!narrow.matches||e.touches.length||main.inert)return;
+        const dx=e.changedTouches[0].clientX-start.x;
+        const dy=e.changedTouches[0].clientY-start.y;
+        if(Math.abs(dx)<=Math.max(55,Math.abs(dy)*2))return;
+        if(dx>0&&start.x<=48){
+            views.open=false;
+            drawer(true,true);
+        }else if(start.onBoard){
+            const active=$('.phone-stages [aria-pressed=true]');
+            const next=dx<0?active?.nextElementSibling:active?.previousElementSibling;
+            next?.click();
+        }
+    },{passive:true});
     if(board){
         const tabs=[...document.querySelectorAll('[data-column]')];
         const cols=[...board.querySelectorAll('.kanban-column')];
@@ -106,20 +134,6 @@
         }
         tabs.forEach((b,i)=>b.onclick=()=>select(i));
         select(index);
-        let start;
-        board.addEventListener('touchstart',e=>{
-            start=e.touches.length===1?e.touches[0]:null;
-        },{passive:true});
-        board.addEventListener('touchend',e=>{
-            if(!narrow.matches||!start)return;
-            const dx=e.changedTouches[0].clientX-start.clientX;
-            const dy=e.changedTouches[0].clientY-start.clientY;
-            if(Math.abs(dx)>Math.max(55,Math.abs(dy)*2)){
-                const next=index-Math.sign(dx);
-                if(tabs[next])select(next);
-            }
-            start=null;
-        },{passive:true});
         narrow.addEventListener('change',()=>{
             board.querySelectorAll('.kanban-list').forEach(el=>window.Sortable?.get(el)?.option('disabled',narrow.matches));
         });

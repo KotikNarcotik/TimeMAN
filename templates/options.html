@@ -1,9 +1,9 @@
 <form method="post" action="/project/{{ project.id }}/options" class="glass-panel team-panel flow-form">
     <input type="hidden" name="section" value="structure">
     <div class="team-section-heading"><span class="team-section-icon"><i class="ph ph-tree-structure"></i></span>
-    <div><h2>Структура задач</h2><p>При отключении связи сохраняются. Чтобы снова увидеть их, включи опцию.</p></div></div>
-    <label><input type="checkbox" name="branches" {% if project.branches %}checked{% endif %}> Ветки задач · до трёх уровней</label>
-    <small>Задача с веткой завершится автоматически, когда готовы все дочерние задачи и пункты списка.</small>
+    <div><h2>Структура задач</h2><p>Ветки добавляют режим «Дерево задач». При отключении связи сохраняются.</p></div></div>
+    <label><input type="checkbox" name="branches" {% if project.branches %}checked{% endif %}> Ветки задач</label>
+    <small>Когда все дочерние задачи и пункты чек-листа готовы, отметь основную задачу выполненной вручную.</small>
     <label><input type="checkbox" name="dependencies" {% if project.dependencies %}checked{% endif %}> Зависимости · блокировать старт до выполнения предыдущих задач</label>
     <button class="btn-primary">Сохранить</button>
 </form>

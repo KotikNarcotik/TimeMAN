@@ -35,14 +35,14 @@
     <div class="link-columns">
     {% if graph.branches %}
         <div class="link-group glass-panel branch-group">
-        <h3><i class="ph ph-tree-structure"></i> Дочерние задачи <small>{{ graph.info(me).branch_done }}/{{ graph.children[me]|length }}</small></h3>
+        <h3><i class="ph ph-tree-structure"></i> Дочерние задачи <small>{% if graph.children[me] %}{{ graph.info(me).percent }}%{% endif %}</small></h3>
         {% if graph.children[me] %}
-        <progress aria-label="Выполнено дочерних задач" value="{{ graph.info(me).branch_done }}" max="{{ graph.children[me]|length }}"></progress>
+        <progress aria-label="Выполнено дочерних задач" value="{{ graph.info(me).leaf_done }}" max="{{ graph.info(me).leaf_total }}"></progress>
         {% else %}<small>Раздели работу на задачи со своими сроками и ответственными.</small>{% endif %}
         {% if me in graph.parent %}<a class="flow-parent" href="/task/{{ graph.parent[me] }}">↑ Основная задача · {{ graph.nodes[graph.parent[me]].title }}</a>{% endif %}
 
         {{ linked(graph.children[me],'detach') }}
-        {% if structure and graph.parent.get(me) not in graph.parent %}
+        {% if structure %}
             {% if can_edit %}
             <form method="post" action="{{ endpoint }}" class="flow-line">
                 <input required maxlength="200" name="title" placeholder="Новая задача в ветке" aria-label="Новая дочерняя задача">
@@ -60,7 +60,7 @@
         {{ linked(graph.needs[me],'remove') }}
         {% if not graph.needs[me] %}<small class="free-start"><i class="ph ph-lock-open"></i> Можно начать сразу</small>{% endif %}
         {% if structure %}{{ picker('require','Добавить') }}{% endif %}
-        {% if graph.blocks[me] %}<h3 class="next-tasks"><i class="ph ph-arrow-bend-down-right"></i> Следующие задачи</h3>{{ linked(graph.blocks[me]) }}{% endif %}
+        {% if graph.blocks[me] %}<h3 class="next-tasks"><i class="ph ph-arrow-bend-down-right"></i> Зависят от этой задачи</h3>{{ linked(graph.blocks[me]) }}{% endif %}
         </div>
     {% endif %}
     </div>

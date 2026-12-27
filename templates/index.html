@@ -15,7 +15,7 @@
     {% if current_view == 'calendar' %}
         <script src="/static/vendor/fullcalendar.min.js?v=022"></script>
     {% elif current_view == 'gantt' %}
-        <script defer src="/static/timeline.js?v=022b"></script>
+        <script defer src="/static/timeline.js?v=031b"></script>
     {% endif %}
     <style>
         /* ... все стили ... */
@@ -105,7 +105,56 @@
     <link rel="stylesheet" href="/static/workspace.css?v=022f">
     <script id="tm-config" type="application/json">{{ dict(prefs=pref,colors=options.COLORS,uid=session.get('user_id'),defaults=options.DEFAULTS)|tojson }}</script>
     <script src="/static/workspace.js?v=022d"></script>
-    <link rel="stylesheet" href="/static/mobile.css?v=030c">
+    <link rel="stylesheet" href="/static/mobile.css?v=031">
+    {% if current_view=='tree' %}
+    <link rel="stylesheet" href="/static/tree.css?v=031c">
+    <script defer src="/static/tree.js?v=031b"></script>
+    {% endif %}
+    <link rel="stylesheet" href="/static/release.css?v=031c">
+    <script defer src="/static/release.js?v=031b"></script>
+    <style>
+.main-content .top-bar:has(.roster-trigger[aria-expanded=true]){z-index:1100}
+.top-bar .roster-filter{position:relative;margin-left:auto;margin-right:12px;flex:none}
+.roster-trigger{
+ display:flex;align-items:center;gap:7px;max-width:185px;min-height:36px;
+ padding:0 10px;border:0;border-radius:10px;cursor:pointer;background:transparent;
+ color:var(--text-muted);font:inherit;font-weight:500;font-size:13px;
+ transition:background .16s,color .16s
+}
+.roster-trigger span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.roster-trigger .ph-funnel{font-size:16px}
+.roster-trigger .ph-caret-down{font-size:11px;transition:transform .16s}
+.roster-trigger[aria-expanded=true] .ph-caret-down{transform:rotate(180deg)}
+.roster-trigger:is(.filtered,:hover,[aria-expanded=true]){color:var(--ink-accent);background:var(--tint)}
+#roster-menu{
+ position:absolute;inset:calc(100% + 7px) 0 auto auto;width:min(240px,calc(100vw - 24px));
+ max-height:min(340px,55dvh);overflow-y:auto;box-sizing:border-box;
+ border-radius:14px;background:var(--dropdown-bg);box-shadow:var(--glass-shadow)
+}
+#roster-menu[hidden]{display:none}
+#roster-menu button{display:flex;align-items:center;gap:10px;width:100%;padding:10px;min-height:40px;overflow-wrap:anywhere}
+#roster-menu button>i{font-size:18px;width:22px;text-align:center}
+#roster-menu .team-avatar{width:22px;height:22px;flex:none;font-size:11px}
+#roster-menu button[aria-pressed=true]{color:var(--ink-accent);background:var(--tint);font-weight:600}
+#roster-menu button[aria-pressed=true]:after{content:'✓';margin-left:auto}
+#roster-menu input[type=search]{width:100%;border-radius:10px;border:1px solid var(--border-color);background:var(--input-bg);color:var(--text-color);padding:10px;margin-bottom:5px}
+#roster-menu [hidden]{display:none}
+
+@media(max-width:1120px){
+ .top-bar .roster-filter{margin-right:0}
+ .roster-trigger{max-width:150px;padding:0 4px;gap:4px;font-size:12px}
+ #roster-menu{right:auto;left:0}
+}
+@media(max-width:700px){
+ .top-bar .roster-filter{position:static}
+ .roster-trigger{justify-content:center;min-width:36px;color:var(--text-color)}
+ .roster-trigger span,.roster-trigger .ph-caret-down{display:none}
+ .roster-trigger .ph-funnel{font-size:18px}
+ #roster-menu{left:auto;right:12px;top:calc(100% + 3px)}
+ #roster-menu input[type=search]{font-size:16px}
+ .top-bar:has(.roster-filter) .page-title{font-size:clamp(14px,4vw,18px);overflow-wrap:anywhere}
+}
+    </style>
 </head>
 <body class="app-body">
     <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
@@ -230,11 +279,34 @@
         {% for note in get_flashed_messages() %}<div class="team-alert">{{ note }}</div>{% endfor %}
         <header class="top-bar glass-panel">
             <button id="drawer-open" class="btn-icon handheld" aria-label="Меню" aria-controls="sidebar" aria-expanded="false"><i class="ph ph-list"></i></button><h1 class="page-title">
-                {{ 'Сегодня' if home else {'board':'Доска','list':'Список задач','calendar':'Календарь','gantt':'Диаграмма Ганта'}.get(current_view,'Задачи') }}
-                {% if current_project or current_label %}<small>{{ current_project.name if current_project else 'Тег · ' ~ current_label.name }}</small>{% endif %}
+                {{ 'Сегодня' if home else {'board':'Доска','list':'Список задач','calendar':'Календарь','gantt':'Диаграмма Ганта','tree':'Дерево задач'}.get(current_view,'Задачи') }}
+                {% if current_project or current_label %}<small>{% if current_project and current_project.summary %}<button class="project-info" title="О проекте" onclick="document.getElementById('project-info').showModal()">{{ current_project.name }} <i class="ph ph-info"></i></button>{% else %}{{ current_project.name if current_project else 'Тег · ' ~ current_label.name }}{% endif %}</small>{% endif %}
             </h1>
+            {% if project_members and not home %}
+            <div class="roster-filter">
+                {% set chosen = project_members|selectattr('id','equalto',responsible)|first %}
+                {% set hint = 'Без ответственного' if responsible==0 else chosen.username if chosen else 'Все ответственные' %}
+                <button type="button" class="roster-trigger {{ 'filtered' if responsible is not none }}" title="{{ hint }}" aria-label="Фильтр по ответственному · {{ hint }}" aria-controls="roster-menu" aria-expanded="false">
+                    <i class="ph ph-funnel"></i><span>{{ hint }}</span><i class="ph ph-caret-down"></i>
+                </button>
+                <form method="get" class="tm-menu" id="roster-menu" hidden>
+                    <input type="hidden" name="project_id" value="{{ current_project.id }}">
+                    <input type="hidden" name="view" value="{{ current_view }}">
+                    <input type="hidden" name="q" value="{{ search_query }}">
+                    {% if current_label %}<input type="hidden" name="label_id" value="{{ current_label.id }}">{% endif %}
+                    {% if project_members|length > 6 %}<input type="search" placeholder="Найти по нику" aria-label="Найти по нику" autocomplete="off">{% endif %}
+                    <button type="submit" aria-pressed="{{ 'true' if responsible is none else 'false' }}"><i class="ph ph-users-three"></i>Все ответственные</button>
+                    <button type="submit" name="responsible" value="0" aria-pressed="{{ 'true' if responsible==0 else 'false' }}"><i class="ph ph-user-minus"></i>Без ответственного</button>
+                    {% for m in project_members %}
+                    <button type="submit" name="responsible" value="{{ m.id }}" data-nick="{{ m.username }}" aria-pressed="{{ 'true' if responsible==m.id else 'false' }}"><span class="team-avatar" data-person="{{ m.username }}">{{ m.username[0]|upper }}</span>{{ m.username }}</button>
+                    {% endfor %}
+                    <small hidden>Участник не найден</small>
+                </form>
+            </div>
+            {% endif %}
             <button class="btn-icon handheld" id="phone-search" aria-label="Поиск"><i class="ph ph-magnifying-glass"></i></button><div class="top-actions">
                 <form action="/" method="GET" class="search-form">
+                    {% if responsible is not none %}<input type="hidden" name="responsible" value="{{ responsible }}">{% endif %}
                     {% if current_project %}<input type="hidden" name="project_id" value="{{ current_project['id'] }}">{% endif %}
                     {% if current_label %}<input type="hidden" name="label_id" value="{{ current_label['id'] }}">{% endif %}
                     <input type="hidden" name="view" value="{{ current_view if not home else 'board' }}">
@@ -246,10 +318,16 @@
                     <a href="/?project_id={{ current_project['id'] if current_project else '' }}&label_id={{ current_label['id'] if current_label else '' }}&view=list&q={{ search_query }}" class="view-btn {% if current_view == 'list' %}active{% endif %}"><i class="ph ph-list-bullets"></i></a>
                     <a href="/?project_id={{ current_project['id'] if current_project else '' }}&label_id={{ current_label['id'] if current_label else '' }}&view=calendar&q={{ search_query }}" class="view-btn {% if current_view == 'calendar' %}active{% endif %}"><i class="ph ph-calendar-blank"></i></a>
                     <a href="/?project_id={{ current_project['id'] if current_project else '' }}&label_id={{ current_label['id'] if current_label else '' }}&view=gantt&q={{ search_query }}" class="view-btn {% if current_view == 'gantt' %}active{% endif %}"><i class="ph ph-chart-bar"></i></a>
+                    {% if current_project and current_project.branches %}
+                    <a title="Дерево задач" href="/?project_id={{ current_project['id'] if current_project else '' }}&label_id={{ current_label['id'] if current_label else '' }}&view=tree&q={{ search_query }}" class="view-btn {% if current_view == 'tree' %}active{% endif %}"><i class="ph ph-tree-structure"></i></a>
+                    {% endif %}
                 </div>
                 <button id="theme-toggle" aria-label="Сменить тему" class="theme-btn"><i class="ph ph-sun"></i></button>
             </div>
         </header>
+        {% if current_project and current_project.summary %}
+        <dialog id="project-info" class="tm-action-dialog"><div class="confirm-body"><h3>{{ current_project.name }}</h3><p class="project-about">{{ current_project.summary }}</p><form method="dialog"><button class="btn-secondary">Закрыть</button></form></div></dialog>
+        {% endif %}
 
         {% if home %}{% include 'today.html' %}{% else %}
         <div class="dashboard-row">
@@ -327,19 +405,19 @@
                 <table class="data-table" style="margin: 0; width: 100%;">
                     <thead><tr><th style="width: 30px;"><input type="checkbox" id="select-all" aria-label="Выбрать видимые задачи"></th><th>Задача</th><th>Статус</th><th>Дедлайн</th><th>Приоритет</th><th>Время</th><th></th></tr></thead>
                     <tbody>
-                        {% for task in all_tasks|rejectattr('nested') recursive %}
-                        <tr data-list-id="{{ task.id }}" data-depth="{{ loop.depth0 }}" class="{{ 'row-done' if task.status=='done' }} {{ 'tree-child' if loop.depth0 }} {{ 'tree-root' if task.children }}">
+                        {% for task, level, end in walk_tasks(all_tasks|rejectattr('nested')) %}
+                        <tr data-list-id="{{ task.id }}" data-depth="{{ level }}" class="{{ 'row-done' if task.status=='done' }} {{ 'tree-child' if level }} {{ 'tree-root' if task.children }}">
                             <td><input type="checkbox" class="task-checkbox" aria-label="Выбрать {{ task.title }}" value="{{ task.id }}"></td>
-                            <td><div class="list-node" style="--level:{{ loop.depth0 }}">
-                                {% if loop.depth0 %}<i class="ph ph-arrow-elbow-down-right tree-elbow"></i>{% endif %}
+                            <td><div class="list-node" style="--level:{{ [level,5]|min }}">
+                                {% if level %}<i class="ph ph-arrow-elbow-down-right tree-elbow"></i>{% endif %}
                                 {% if task.children %}<button type="button" class="tree-fold" aria-expanded="true" title="Свернуть ветку" aria-label="Ветка «{{ task.title }}»"><i class="ph ph-caret-down"></i></button>{% endif %}
                                 <div class="list-entry">
                                     <div class="list-caption">
                                     {% if task.locked %}<i class="ph ph-lock flow-lock" title="{{ task.reasons|join(', ') }}"></i>{% endif %}
                                     <a class="task-link" href="/task/{{ task.id }}">{{ task.title }}</a>
-                                    {% if task.branch_total %}<span class="branch-count {{ 'complete' if task.branch_total==task.branch_done }}" title="Выполнено дочерних задач"><i class="ph ph-tree-structure"></i>{{ task.branch_done }} из {{ task.branch_total }}</span>{% endif %}
+                                    {% if task.branch_total %}<span class="branch-count {{ 'complete' if task.status=='done' }}" title="Прогресс ветки"><i class="ph ph-tree-structure"></i>{{ task.percent }}%</span>{% endif %}
                                     </div>
-                                    {% if task.parent and not loop.depth0 %}<a class="list-origin" href="/task/{{ task.parent }}">Ветка «{{ task.parent_title }}»</a>{% endif %}
+                                    {% if task.parent and not level %}<a class="list-origin" href="/task/{{ task.parent }}">Ветка «{{ task.parent_title }}»</a>{% endif %}
                                     {% if task.assignees %}<small class="text-muted"><i class="ph ph-users"></i> {{ task.assignees|join(', ') }}</small>{% endif %}
                                     {% for lbl in task.labels %}<span class="label-tag" style="--label-color: {{ lbl.color }};">{{ lbl.name }}</span>{% endfor %}
                                 </div>
@@ -350,7 +428,7 @@
                             <td><b class="timer-display" data-seconds="{{ task['total_seconds'] }}" data-active="{{ 1 if task['is_active'] else 0 }}"><i class="ph ph-timer"></i> 0м 0с</b></td>
                             <td style="text-align: right;">{% if task['can_manage'] %}<a href="/delete/{{ task['id'] }}" class="btn-icon text-muted" title="В корзину"><i class="ph ph-trash"></i></a>{% endif %}</td>
                         </tr>
-                        {% if task.children %}{{ loop(task.children) }}{% endif %}
+
                         {% endfor %}
                     </tbody>
                 </table>
@@ -359,6 +437,8 @@
         {% elif current_view == 'calendar' %}
         <div class="calendar-view" style="padding: 20px 30px;"><div id="calendar" class="glass-panel" data-pid="{{ current_project.id if current_project else '' }}" data-today="{{ timeline_today }}" style="padding:20px;border-radius:12px"></div>
         <dialog id="cal-pop" class="tm-action-dialog"><section class="confirm-body"><h3></h3><p></p><div class="flow-line"><button type="button" class="btn-secondary">Закрыть</button><a class="btn-primary">Открыть задачу</a></div></section></dialog></div>
+        {% elif current_view == 'tree' %}
+        {% include 'tree.html' %}
         {% elif current_view == 'gantt' %}
         <section class="timeline glass-panel" data-project="{{ current_project.id if current_project else '' }}" data-today="{{ timeline_today }}">
             <header>
@@ -374,7 +454,7 @@
         <details class="phone-views">
             <summary {% if not home and current_view != 'calendar' %}class="active"{% endif %}><i class="ph ph-list-checks"></i>Задачи</summary>
             <div>
-            {% for mode, icon, name in [('board','kanban','Доска'),('list','list-bullets','Список задач'),('gantt','chart-bar','Диаграмма Ганта')] %}
+            {% for mode, icon, name in [('board','kanban','Доска'),('list','list-bullets','Список задач'),('gantt','chart-bar','Диаграмма Ганта')] + ([('tree','tree-structure','Дерево задач')] if current_project and current_project.branches else []) %}
                 <a href="/?view={{ mode }}&project_id={{ current_project.id if current_project else '' }}&label_id={{ current_label.id if current_label else '' }}&q={{ (search_query or '')|urlencode }}" {% if not home and current_view == mode %}aria-current="page"{% endif %}><i class="ph ph-{{ icon }}"></i>{{ name }}</a>
             {% endfor %}
             </div>
@@ -438,10 +518,12 @@
             </nav>
             <div class="team-inbox-list"  id="team-inbox-list"><div class="team-inbox-loading">Загружаем сообщения…</div></div>
             <div id="chat-thread" hidden>
+                <details id="chat-pins" hidden><summary></summary><div></div></details>
                 <div class="team-message-list" tabindex="0" aria-label="История сообщений"></div>
+                <button type="button" id="reply-preview" hidden></button>
                 <div id="mention-menu" hidden></div>
                 <form class="team-message-form" hidden>
-                    <textarea name="body" required rows="2" maxlength="1200" aria-label="Сообщение" placeholder="Сообщение или @ник…"></textarea>
+                    <input type="hidden" name="reply_to"><textarea name="body" required rows="2" maxlength="1200" aria-label="Сообщение" placeholder="Сообщение или @ник…"></textarea>
                     <button class="btn-primary" aria-label="Отправить"><i class="ph ph-paper-plane-right"></i></button>
                 </form>
                 <small role="status"></small>
@@ -737,9 +819,9 @@
             });
         }
     </script>
-    <script src="{{ url_for('static', filename='team.js', v='024') }}"></script>
+    <script src="{{ url_for('static', filename='team.js', v='031') }}"></script>
     <script src="{{ url_for('static', filename='dates.js') }}" data-zone="{{ config.APP_TIMEZONE }}"></script>
-<script src="/static/board.js?v=022d"></script>
-<script src="/static/mobile.js?v=030c"></script>
+<script src="/static/board.js?v=031"></script>
+<script src="/static/mobile.js?v=031"></script>
 </body>
 </html>

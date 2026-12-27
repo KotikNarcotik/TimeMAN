@@ -1,0 +1,19 @@
+<section class="team-panel glass-panel" id="stats" data-pane hidden>
+ <div class="team-section-heading"><span class="team-section-icon"><i class="ph ph-chart-bar"></i></span>
+ <div><h2>Загрузка команды</h2><p>Нажми на имя, чтобы открыть задачи участника.</p></div></div>
+ <div class="stat-range">Выполнено за
+ {% for k,label in [('7','7 дней'),('30','30 дней'),('all','Всё время')] %}
+ <a href="?period={{ k }}#stats" {% if k==period %}aria-current="true"{% endif %}>{{ label }}</a>
+ {% endfor %}</div>
+ <div class="load-table">
+ {% for u in workload %}
+ <article>
+ <a href="/?view=board&project_id={{ project.id }}&responsible={{ u.id }}"><span data-person="{{ u.username }}" class="team-avatar">{{ u.username[0]|upper }}</span>{{ u.username }}</a>
+ {% for name,count in [('В планах',u.todo),('В работе',u.active),('Просрочено',u.late),('Готово',u.done)] %}
+ <div><small>{{ name }}</small><b class="{{ 'text-red' if name=='Просрочено' and count }}">{{ count }}</b></div>
+ {% endfor %}
+ <div><small>Оценка</small><b>{{ u.minutes//60 }} ч {{ u.minutes%60 }} мин</b></div>
+ </article>
+ {% endfor %}</div>
+ <p class="load-note">Период меняет только число готовых задач. В работе учитывается и проверка. Оценка суммирует время незавершённых задач. Общая задача учитывается у каждого ответственного.</p>
+</section>

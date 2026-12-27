@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Приглашение · TimeMAN</title>
+<link rel="stylesheet" href="/static/style.css?v=030">
+<link rel="stylesheet" href="/static/release.css?v=031">
+<script>if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark-theme')</script>
+</head><body class="app-body team-page-body">
+<main class="join-panel glass-panel">
+<img src="/static/hourglass.svg" alt="" width="42">
+{% if project %}<h2>{{ project.name }}</h2>
+<p>Присоединиться к команде как наблюдатель? Владелец сможет назначить тебе роль позже.</p>
+<form method="post"><button class="btn-primary">Присоединиться</button></form>
+{% else %}<h2>Ссылка недействительна</h2><p>Попроси участника команды отправить новое приглашение.</p>{% endif %}
+<a href="/">Вернуться в TimeMAN</a></main></body></html>

@@ -45,6 +45,8 @@ with app.app_context():
     generation = conn.execute("SELECT value FROM installation WHERE key='generation'").fetchone()[0]
     conn.close()
     app.config['SESSION_COOKIE_NAME'] = 'timeman_' + generation
+    app.config['PERMANENT_SESSION_LIFETIME'] = datetime.timedelta(days=30)
+    app.config['SESSION_REFRESH_EACH_REQUEST'] = True
 
 
 def log_team(conn, pid, action, actor=None):
@@ -298,7 +300,11 @@ def login():
         user = conn.execute('SELECT * FROM users WHERE username = ? COLLATE NOCASE', (username,)).fetchone()
         conn.close()
         if user and check_password_hash(user['password_hash'], password):
+            joining=session.get('joining')
+            session.clear()
+            session.permanent = True
             session['user_id'], session['username'], session['is_admin'] = user['id'], user['username'], user['is_admin']
+            if joining: return redirect(url_for('join_team',code=joining))
             return redirect(url_for('index', view=user['default_view']))
         flash('Неверное имя пользователя или пароль')
     return render_template('login.html')
@@ -516,7 +522,7 @@ def bot_add_task():
         if inbox:
             project_id = inbox['id']
         else:
-            cur = conn.execute('INSERT INTO projects (user_id, name, color) VALUES (?, "Инбокс", "#64748b")', (user['id'],))
+            cur = conn.execute('INSERT INTO projects (user_id, name, color, branches) VALUES (?, "Инбокс", "#64748b", 1)', (user['id'],))
             project_id = cur.lastrowid
             
     if not title:
@@ -705,7 +711,7 @@ def index():
     projects = conn.execute(projects_sql + ' ORDER BY p.project_type, p.name', projects_params).fetchall()
     personal_exists = any(p['project_type']=='personal' for p in projects)
     if not personal_exists:
-        conn.execute("INSERT INTO projects (user_id, name, color, project_type) VALUES (?, 'Личное', '#3b82f6', 'personal')",
+        conn.execute("INSERT INTO projects (user_id, name, color, project_type, branches) VALUES (?, 'Личное', '#3b82f6', 'personal', 1)",
                      (session['user_id'],))
         conn.commit()
         projects = conn.execute(projects_sql + ' ORDER BY p.project_type, p.name', projects_params).fetchall()
@@ -724,6 +730,11 @@ def index():
     current_project = get_project_access(conn, project_id, session['user_id']) if project_id else None
     if current_project and current_project['archived']:
         current_project = None
+    if current_view=='tree' and not (current_project and current_project['branches']):
+        current_view='board'
+    assignee = request.args.get('responsible',type=int)
+    if not current_project or current_project['project_type']!='team':
+        assignee=None
     labels, team_labels = visible_labels(conn, current_project)
     current_label = next((l for l in labels + team_labels if l['id'] == label_id), None)
     if label_id and not current_label:
@@ -743,6 +754,8 @@ def index():
     if search_query:
         task_scope_sql += ' AND (t.title LIKE ? OR t.description LIKE ?)'
         task_params.extend([f'%{search_query}%', f'%{search_query}%'])
+    if assignee is not None:
+        task_scope_sql, task_params = filter_responsible(task_scope_sql, task_params, assignee)
     visible_task_sql = f'''SELECT t.id FROM tasks t LEFT JOIN projects p ON p.id = t.project_id
                            LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = ?
                            WHERE t.id IN ({task_scope_sql})'''
@@ -851,6 +864,9 @@ def index():
         if pid not in graphs: graphs[pid] = workflow.Graph(conn,pid)
         graph = graphs[pid]
         t.update(graph.info(t['id']))
+        if current_view=='tree':
+            t['needs'] = [j for j in graph.needs[t['id']] if j in visible]
+            t['linked'] = bool(graph.blocks[t['id']] or graph.needs[t['id']])
         t['parent_title'] = graph.nodes[t['parent']]['title'] if t['parent'] else None
         t['nested'] = t['parent'] in visible
         t['children'] = [visible[c] for c in graph.children[t['id']] if c in visible]
@@ -871,10 +887,10 @@ def index():
     for t in processed_tasks:
         board[t['status'] if t['status'] in ALLOWED_STATUSES else 'todo'].append(t)
 
-    return render_template('index.html', home=home, board=board, all_tasks=processed_tasks, projects=projects, 
+    return render_template('index.html', walk_tasks=workflow.walk_tasks, home=home, board=board, all_tasks=processed_tasks, projects=projects, 
                            current_project=current_project, current_label=current_label, current_view=current_view, 
                            search_query=search_query, all_labels=labels, team_labels=team_labels, stats=stats, user_settings=user,
-                           project_access=project_access, project_members=project_members,
+                           project_access=project_access, project_members=project_members, responsible=assignee,
                            pending_invites=pending_invites, team_color_palette=TEAM_COLOR_PALETTE)
 
 @app.route("/trash")
@@ -899,7 +915,7 @@ def trash():
 def add_project():
     if 'user_id' not in session: return redirect(url_for('login'))
     conn = db.get_db_connection()
-    conn.execute('INSERT INTO projects (user_id, name, color) VALUES (?, ?, ?)', 
+    conn.execute('INSERT INTO projects (user_id, name, color, branches) VALUES (?, ?, ?, 1)', 
                  (session['user_id'], request.form['project_name'], request.form.get('project_color', '#3b82f6')))
     conn.commit(); conn.close()
     return redirect(url_for('index'))
@@ -916,8 +932,8 @@ def create_team_project():
         color = request.form.get('project_color', TEAM_COLOR_PALETTE[0])
         if color not in TEAM_COLOR_PALETTE:
             color = TEAM_COLOR_PALETTE[0]
-        cur = conn.execute('''INSERT INTO projects (user_id, name, color, project_type)
-                              VALUES (?, ?, ?, 'team')''',
+        cur = conn.execute('''INSERT INTO projects (user_id, name, color, project_type, branches)
+                              VALUES (?, ?, ?, 'team', 1)''',
                            (session['user_id'], name, color))
         conn.execute('''INSERT INTO project_members
                         (project_id, user_id, role, can_create_tasks, can_assign_tasks,
@@ -931,6 +947,84 @@ def create_team_project():
         conn.commit(); conn.close()
         return redirect(url_for('team_project', project_id=cur.lastrowid))
     return render_template('team_new.html', team_color_palette=TEAM_COLOR_PALETTE)
+
+def team_stats(conn, pid):
+    period = request.args.get('period','all')
+    if period not in ('7','30','all'):
+        period = 'all'
+    now = app_now()
+    start = '' if period=='all' else (now.date()-datetime.timedelta(days=int(period)-1)).isoformat()
+    rows = conn.execute("""SELECT u.id, u.username,
+            count(CASE WHEN t.status='todo' THEN 1 END) AS todo,
+            count(CASE WHEN t.status IN ('in_progress','review') THEN 1 END) AS active,
+            count(CASE WHEN t.status='done' AND coalesce(t.completed,'')>=? THEN 1 END) AS done,
+            count(CASE WHEN t.status!='done' AND t.due_date!='' AND
+                t.due_date||'T'||coalesce(nullif(t.due_time,''),'23:59')<? THEN 1 END) AS late,
+            sum(CASE WHEN t.status!='done' THEN coalesce(t.estimated_min,0) ELSE 0 END) AS minutes
+        FROM project_members m JOIN users u ON u.id=m.user_id
+        LEFT JOIN task_assignees a ON a.user_id=m.user_id
+        LEFT JOIN tasks t ON t.id=a.task_id AND t.project_id=m.project_id AND t.is_deleted=0
+        WHERE m.project_id=? GROUP BY u.id ORDER BY u.username COLLATE NOCASE""",
+        (start,now.isoformat(timespec='minutes'),pid)).fetchall()
+    return rows,period
+
+
+def may_invite(p):
+    return p and p['project_type']=='team' and not p['archived'] and (p['role']=='owner' or p['can_invite_members'])
+
+
+@app.post('/team/<int:pid>/link')
+def invitation_link(pid):
+    uid=session.get('user_id')
+    if not uid: abort(401)
+    with closing(db.get_db_connection()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        if not may_invite(get_project_access(c,pid,uid)): abort(403)
+        code = secrets.token_urlsafe(24) if request.form.get('action')=='create' else None
+        c.execute('UPDATE projects SET join_code=?,join_until=?,join_author=? WHERE id=?',
+                  (code,int(time.time())+604800 if code else 0,uid,pid))
+        c.commit()
+    return redirect(url_for('team_project',project_id=pid,_anchor='members'))
+
+
+@app.route('/join/<code>',methods=['GET','POST'])
+def join_team(code):
+    with closing(db.get_db_connection()) as c:
+        if request.method=='POST': c.execute('BEGIN IMMEDIATE')
+        p=c.execute('SELECT id,name,join_author FROM projects WHERE join_code=? AND join_until>?',
+                    (code,int(time.time()))).fetchone()
+        if not p or not may_invite(get_project_access(c,p['id'],p['join_author'])):
+            return render_template('join.html',project=None),410
+        if not session.get('user_id'):
+            session['joining']=code
+            return redirect(url_for('login'))
+        uid,pid=session['user_id'],p['id']
+        if get_project_access(c,pid,uid):
+            return redirect(url_for('index',project_id=pid))
+        if request.method=='GET':
+            return render_template('join.html',project=p)
+        c.execute("""INSERT INTO project_members (project_id,user_id,role,role_name,can_create_tasks,
+            can_assign_tasks,can_delete_tasks,can_invite_members,can_post_messages,can_remove_members,
+            can_manage_labels,can_structure,can_mute) VALUES (?,?,'member','Наблюдатель',0,0,0,0,0,0,0,0,0)""",(pid,uid))
+        sync_chat_roles(c,pid)
+        c.execute("UPDATE project_invitations SET status='accepted' WHERE project_id=? AND invited_user_id=? AND status='pending'",(pid,uid))
+        log_team(c,pid,'Вступление по ссылке')
+        c.commit()
+    return redirect(url_for('index',project_id=pid))
+
+
+@app.post('/team/<int:pid>/messages/<int:mid>/pin')
+def pin_message(pid,mid):
+    if not session.get('user_id'): abort(401)
+    with closing(db.get_db_connection()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        p=get_project_access(c,pid,session['user_id'])
+        if not p or p['archived'] or p['project_type']!='team' or p['role']!='owner': abort(403)
+        if not c.execute('UPDATE project_messages SET pinned=1-pinned WHERE id=? AND project_id=?',(mid,pid)).rowcount:
+            abort(404)
+        c.commit()
+    return jsonify(success=True)
+
 
 @app.route('/team/<int:project_id>')
 def team_project(project_id):
@@ -961,8 +1055,9 @@ def team_project(project_id):
         OR action LIKE 'Изменены настройки%' OR action LIKE 'Настройки проекта%' OR action LIKE 'Проект создан%'
         OR action LIKE 'Запуск до%' OR action LIKE 'Приглашение для%') ORDER BY id DESC LIMIT 100''',
                           (project_id,)).fetchall()
+    workload, period = team_stats(conn,project_id)
     conn.close()
-    return render_template('team_project.html', project=access, members=members, events=events, now=int(time.time()),
+    return render_template('team_project.html', workload=workload, period=period, project=access, members=members, events=events, now=int(time.time()),
                            invitations=invitations, roles=roles, groups=workflow.GROUPS, presets=workflow.PRESETS, palette=TEAM_COLOR_PALETTE, team_labels=team_labels,
                            is_owner=access['role'] == 'owner', can_invite=bool(access['can_invite_members']),
                            can_post_messages=workflow.can_post(access),
@@ -1020,7 +1115,9 @@ def team_history(project_id):
     access = get_project_access(conn, project_id, session['user_id'])
     if not access or access['project_type'] != 'team':
         conn.close(); return '', 403
-    rows = conn.execute('''SELECT m.*, u.username FROM project_messages m
+    rows = conn.execute('''SELECT m.*, u.username, q.body AS quote, author.username AS quoted_user FROM project_messages m
+                           LEFT JOIN project_messages q ON q.id=m.reply_to AND q.project_id=m.project_id
+                           LEFT JOIN users author ON author.id=q.user_id
                            JOIN users u ON u.id=m.user_id WHERE m.project_id=? AND m.id<?
                            ORDER BY m.id DESC LIMIT 50''', (project_id, before)).fetchall()
     people = roster(conn, project_id) if access['allow_mentions'] else {}
@@ -1029,10 +1126,12 @@ def team_history(project_id):
                     (session['user_id'], project_id, before))}
     rows = [dict(row, formatted=highlight(row['body'], people), mentioned=row['id'] in mentioned) for row in rows]
     remaining = max(0, max(access['muted_until'], access['last_post'] + access['slow']) - int(time.time())) if access['role'] != 'owner' else 0
+    pins = [dict(r) for r in conn.execute('''SELECT m.id,m.body,u.username FROM project_messages m
+             JOIN users u ON u.id=m.user_id WHERE project_id=? AND pinned=1 ORDER BY m.id DESC''',(project_id,))]
     conn.close()
-    html = render_template('team_messages.html', messages=rows[::-1], project=access,
+    html = render_template('team_messages.html', messages=rows[::-1], project=access, can_reply=workflow.can_post(access),
                            is_owner=access['role'] == 'owner')
-    return jsonify(html=html, muted=remaining, people=[p['username'] for p in people.values()], can_post=workflow.can_post(access),
+    return jsonify(html=html, pins=pins, owner=access['role']=='owner', muted=remaining, people=[p['username'] for p in people.values()], can_post=workflow.can_post(access),
                    ids=[row['id'] for row in rows], before=rows[-1]['id'] if len(rows) == 50 else None)
 
 
@@ -1319,6 +1418,8 @@ def rename_team_project(project_id):
     if not access or access['project_type'] != 'team' or access['role'] != 'owner':
         conn.close(); return 'Только владелец может переименовать проект', 403
     color = request.form.get('project_color')
+    if 'summary' in request.form:
+        conn.execute('UPDATE projects SET summary=? WHERE id=?',(request.form['summary'].strip()[:1000],project_id))
     conn.execute('UPDATE projects SET name=?, color=? WHERE id=?',
                  (name, color if color in TEAM_COLOR_PALETTE else access['color'], project_id))
     log_team(conn, project_id, f"Настройки проекта «{name}» обновлены")
@@ -1347,8 +1448,13 @@ def post_team_message(project_id):
         conn.close(); return jsonify(success=False, muted=wait), 429
     conn.execute('UPDATE project_members SET last_post=? WHERE project_id=? AND user_id=?',
                  (now,project_id,session['user_id']))
-    sent = conn.execute('INSERT INTO project_messages (project_id, user_id, body, created_at) VALUES (?, ?, ?, ?)',
-                 (project_id, session['user_id'], body, app_now().isoformat(timespec='minutes')))
+    reply_id=request.form.get('reply_to',type=int)
+    if reply_id is not None and not conn.execute('SELECT 1 FROM project_messages WHERE project_id=? AND id=?',
+                                                  (project_id,reply_id)).fetchone():
+        conn.close()
+        return jsonify(success=False),400
+    sent = conn.execute('INSERT INTO project_messages (project_id, user_id, body, created_at,reply_to) VALUES (?, ?, ?, ?, ?)',
+                 (project_id, session['user_id'], body, app_now().isoformat(timespec='minutes'),reply_id))
     names = {m[1].lower() for m in MENTION.finditer(body)}
     if names:
         people = roster(conn, project_id) if access['allow_mentions'] else {}
@@ -1664,6 +1770,11 @@ def task_links(task_id):
             event = 'Добавлена задача «'+title+'»'
         elif target not in g.nodes or target==task_id:
             raise ValueError('Выбери другую задачу этого проекта')
+        elif action=='move' and g.branches:
+            if g.parent.get(target,0)!=request.form.get('old',type=int):
+                raise ValueError('Ветка изменилась. Обнови страницу')
+            conn.execute('UPDATE tasks SET parent_id=? WHERE id=?',(task_id,target))
+            event = 'Перенос между ветками'
         elif action=='attach' and g.branches:
             if g.nodes[target]['parent_id']: raise ValueError('Сначала отдели задачу от её ветки')
             conn.execute('UPDATE tasks SET parent_id=? WHERE id=?',(task_id,target))
@@ -1689,6 +1800,8 @@ def task_links(task_id):
         flash(str(exc))
     finally:
         conn.close()
+    if request.form.get('tree'):
+        return redirect(url_for('index',view='tree',project_id=pid))
     return redirect(url_for('task_detail',task_id=task_id,_anchor='links'))
 
 
@@ -1825,7 +1938,7 @@ def move_for_user(task_id, new_status, uid, telegram_id=None):
         conn.close(); return jsonify(error='Сначала выполни зависимости'),409
     if graph.children.get(task_id) and new_status=='done' and (
             graph.nodes[task_id]['unchecked'] or any(graph.nodes[c]['status']!='done' for c in graph.children[task_id])):
-        conn.close(); return jsonify(error='Сначала заверши ветку и список подзадач'),409
+        conn.close(); return jsonify(error='Сначала заверши дочерние задачи и отметь все пункты чек-листа'),409
     if task['status']!=new_status:
         conn.execute('UPDATE tasks SET status=?,completed=? WHERE id=?',(new_status,app_now().date().isoformat() if new_status=='done' else None,task_id))
     if new_status == 'done' and task['recurrence'] != 'none' and task['status'] != 'done':
@@ -1856,6 +1969,7 @@ def api_calendar_tasks():
         FROM tasks t LEFT JOIN projects p ON t.project_id=p.id
         LEFT JOIN project_members m ON m.project_id=p.id AND m.user_id=?
         WHERE t.due_date!='' AND t.id IN ({scope_sql}) AND coalesce(p.archived,0)=0'''
+    sql,params=filter_responsible(sql,params,request.args.get('responsible',type=int))
     params.insert(0,session['user_id'])
     if pid:=request.args.get('project_id',type=int):
         sql+=' AND t.project_id=?'
@@ -1872,6 +1986,14 @@ def api_calendar_tasks():
         project=t['name'] or 'Инбокс',status=t['status'],priority=t['priority'],clock=t['due_time'] or '',
         overdue=t['status']!='done' and t['due_date']+'T'+(t['due_time'] or '24:00')<=now) for t in tasks])
 
+def filter_responsible(sql,params,uid):
+    if uid==0:
+        return sql+' AND NOT EXISTS(SELECT 1 FROM task_assignees a WHERE a.task_id=t.id)',params
+    if uid is not None:
+        return sql+' AND EXISTS(SELECT 1 FROM task_assignees a WHERE a.task_id=t.id AND a.user_id=?)', [*params,uid]
+    return sql,params
+
+
 @app.route("/api/gantt_tasks")
 def api_gantt_tasks():
     if 'user_id' not in session: return jsonify([])
@@ -1881,6 +2003,7 @@ def api_gantt_tasks():
                 LEFT JOIN projects p ON t.project_id=p.id
                 LEFT JOIN project_members pm ON pm.project_id=t.project_id AND pm.user_id=?
                 WHERE t.due_date!='' AND t.id IN ({scope_sql}) AND coalesce(p.archived,0)=0"""
+    query,params=filter_responsible(query,params,request.args.get('responsible',type=int))
     params.insert(0,session['user_id'])
     pid = request.args.get('project_id',type=int)
     if pid:
@@ -1891,7 +2014,10 @@ def api_gantt_tasks():
     gantt_tasks = []
     editable = {}
     today = app_now().date().isoformat()
-    def append(i,level):
+    stack = [(i,0) for i,t in reversed(list(tasks.items()))
+             if graphs[t['project_id']].parent.get(i) not in tasks]
+    while stack:
+        i,level = stack.pop()
         t = tasks[i]
         pid = t['project_id']
         if pid not in editable:
@@ -1899,17 +2025,14 @@ def api_gantt_tasks():
         g = graphs[pid]
         info = g.info(i)
         progress = {'done':100,'in_progress':50,'review':80}.get(t['status'],0)
-        if info['branch_total']: progress = round(100*info['branch_done']/info['branch_total'])
+        if info['branch_total']: progress = info['percent']
         parent = g.parent.get(i)
-        gantt_tasks.append(dict(id=i,name=t['title'],level=level,parent=parent,
+        gantt_tasks.append(dict(id=i,name=t['title'],level=level,parent=parent,finished=t['status']=='done',
             parentName=g.nodes[parent]['title'] if parent else '',editable=editable[pid],
             start=min(t['gantt_start'] or today,t['due_date']),end=t['due_date'],progress=progress,
             dependencies=[r for r in g.needs[i] if r in tasks],locked=info['locked'],
-            total=info['branch_total'],done=info['branch_done']))
-        for child in g.children[i]:
-            if child in tasks: append(child,level+1)
-    for i,t in tasks.items():
-        if graphs[t['project_id']].parent.get(i) not in tasks: append(i,0)
+            total=info['leaf_total'],done=info['leaf_done']))
+        stack.extend((child,level+1) for child in reversed(g.children[i]) if child in tasks)
     conn.close()
     return jsonify(gantt_tasks)
 
